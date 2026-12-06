@@ -1,0 +1,1553 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Restaurante e Pizzaria Gabryelle | Sabor e Qualidade em Cada Fatia</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,800;1,600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            dark: '#0a0505',
+                            card: '#160d0d',
+                            border: '#2a1717',
+                            red: '#800000',
+                            crimson: '#b30000',
+                            brightRed: '#e60000',
+                            gold: '#d4af37',
+                            goldLight: '#f3e5ab',
+                            whatsapp: '#25d366'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0a0505;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2a1717;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #800000;
+        }
+        
+        .gold-gradient-text {
+            background: linear-gradient(135deg, #f3e5ab 0%, #d4af37 50%, #aa7c11 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .gold-border-glow {
+            box-shadow: 0 0 15px rgba(212, 175, 55, 0.2);
+        }
+
+        .red-glow {
+            box-shadow: 0 0 25px rgba(179, 0, 0, 0.35);
+        }
+
+        .promo-pulse {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: .9; transform: scale(1.03); }
+        }
+
+        .chat-bubble-user {
+            background: #800000;
+            color: #fff;
+            border-radius: 18px 18px 4px 18px;
+        }
+
+        .chat-bubble-bot {
+            background: #1f1414;
+            color: #e5e7eb;
+            border: 1px solid #361c1c;
+            border-radius: 18px 18px 18px 4px;
+        }
+
+        #cartModal input,
+        #cartModal select {
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body class="bg-brand-dark text-gray-100 font-sans min-h-screen flex flex-col justify-between selection:bg-brand-red selection:text-white pb-20 md:pb-0">
+
+    <!-- TOP ANNOUNCEMENT BAR FOR PROMOS -->
+    <div id="topBanner" class="bg-gradient-to-r from-brand-red via-brand-crimson to-brand-red text-white py-2 px-4 text-center text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 border-b border-brand-gold/30">
+        <i class="fa-solid fa-fire text-brand-gold text-base animate-bounce"></i>
+        <span id="bannerText">Carregando promoções...</span>
+        <button onclick="switchTab('menu')" class="ml-2 bg-brand-gold text-brand-dark px-2.5 py-0.5 rounded-full text-xs font-bold hover:bg-white transition-all shadow-md">
+            Aproveitar <i class="fa-solid fa-arrow-right ml-1"></i>
+        </button>
+    </div>
+    <!-- HEADER / NAVIGATION -->
+    <header class="sticky top-0 z-40 bg-brand-dark/90 backdrop-blur-md border-b border-brand-border">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-20">
+                <!-- LOGO -->
+                <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('home')">
+                    <div class="w-12 h-12 rounded-full bg-gradient-to-tr from-brand-red to-brand-gold p-0.5 shadow-lg">
+                        <div class="w-full h-full bg-brand-dark rounded-full flex items-center justify-center">
+                            <i class="fa-solid fa-pizza-slice text-brand-gold text-xl"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <h1 class="font-serif font-bold text-xs sm:text-xl tracking-wide leading-tight">
+                            Restaurante e Pizzaria Gabryelle
+                        </h1>
+                        <p class="text-[10px] text-gray-400 tracking-widest uppercase flex items-center gap-1">
+                            <i class="fa-solid fa-music text-brand-gold text-[9px]"></i> Music & Pizza
+                        </p>
+                    </div>
+                </div>
+
+                <!-- DESKTOP NAV -->
+                <nav class="hidden md:flex items-center gap-1 bg-brand-card p-1.5 rounded-full border border-brand-border">
+                    <button id="nav-home" onclick="switchTab('home')" class="px-5 py-2 rounded-full text-sm font-medium transition-all text-white bg-brand-red shadow">
+                        <i class="fa-solid fa-house mr-1.5"></i> Início
+                    </button>
+                    <button id="nav-menu" onclick="switchTab('menu')" class="px-5 py-2 rounded-full text-sm font-medium transition-all text-gray-300 hover:text-white hover:bg-brand-border">
+                        <i class="fa-solid fa-utensils mr-1.5"></i> Cardápio
+                    </button>
+                    <button id="nav-chat" onclick="switchTab('chat')" class="px-5 py-2 rounded-full text-sm font-medium transition-all text-gray-300 hover:text-white hover:bg-brand-border">
+                        <i class="fa-solid fa-comments mr-1.5"></i> Atendimento Chatbot
+                    </button>
+                    <button id="nav-info" onclick="switchTab('info')" class="px-5 py-2 rounded-full text-sm font-medium transition-all text-gray-300 hover:text-white hover:bg-brand-border">
+                        <i class="fa-solid fa-location-dot mr-1.5"></i> Contato & Local
+                    </button>
+                </nav>
+
+                <!-- RIGHT HEADER ACTIONS -->
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleCartModal()" class="relative bg-brand-card hover:bg-brand-border text-white p-3 rounded-full border border-brand-border transition-all flex items-center justify-center">
+                        <i class="fa-solid fa-cart-shopping text-brand-gold text-lg"></i>
+                        <span id="cartBadge" class="hidden absolute -top-1 -right-1 bg-brand-brightRed text-white text-[11px] font-bold w-5 h-5 rounded-full flex items-center justify-center border-2 border-brand-dark">0</span>
+                    </button>
+
+                    <a href="https://wa.me/5577991663151?text=Ol%C3%A1!%20Vim%20pelo%20site%20e%20gostaria%20de%20fazer%20um%20pedido." target="_blank" class="hidden sm:flex items-center gap-2 bg-brand-whatsapp text-white font-bold px-4 py-2.5 rounded-full text-sm hover:brightness-110 transition-all shadow-lg shadow-brand-whatsapp/20">
+                        <i class="fa-brands fa-whatsapp text-lg"></i>
+                        <span>WhatsApp</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MOBILE BOTTOM NAVIGATION -->
+    <div class="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-brand-card/95 backdrop-blur-lg border-t border-brand-border px-4 py-2 flex justify-around items-center">
+        <button onclick="switchTab('home')" id="mob-home" class="flex flex-col items-center gap-1 text-brand-gold text-xs font-medium">
+            <i class="fa-solid fa-house text-lg"></i>
+            <span>Início</span>
+        </button>
+        <button onclick="switchTab('menu')" id="mob-menu" class="flex flex-col items-center gap-1 text-gray-400 text-xs font-medium">
+            <i class="fa-solid fa-utensils text-lg"></i>
+            <span>Cardápio</span>
+        </button>
+        <button onclick="switchTab('chat')" id="mob-chat" class="flex flex-col items-center gap-1 text-gray-400 text-xs font-medium relative">
+            <i class="fa-solid fa-comments text-lg"></i>
+            <span>Chatbot</span>
+            <span class="absolute top-0 right-2 w-2 h-2 bg-brand-gold rounded-full"></span>
+        </button>
+        <button onclick="switchTab('info')" id="mob-info" class="flex flex-col items-center gap-1 text-gray-400 text-xs font-medium">
+            <i class="fa-solid fa-location-dot text-lg"></i>
+            <span>Local</span>
+        </button>
+    </div>
+
+    <!-- MAIN CONTAINER -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-grow w-full">
+
+        <!-- ================= TAB 1: HOME / LANDING PAGE ================= -->
+        <section id="tab-home" class="space-y-12">
+            <!-- HERO SECTION -->
+            <div class="relative rounded-3xl overflow-hidden bg-gradient-to-r from-brand-card via-brand-dark to-brand-card border border-brand-border p-6 sm:p-12 lg:p-16 red-glow">
+                <div class="absolute inset-0 opacity-15 bg-[radial-gradient(#d4af37_1px,transparent_1px)] [background-size:16px_16px] pointer-events-none"></div>
+                
+                <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                    <div class="lg:col-span-7 space-y-6 text-center lg:text-left">
+                        <div class="inline-flex items-center gap-2 bg-brand-red/30 border border-brand-red/60 text-brand-gold px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider">
+                            <i class="fa-solid fa-award text-sm"></i> A Melhor Pizzaria de Itapetinga
+                        </div>
+                        
+                        <h1 class="font-serif text-3xl sm:text-5xl lg:text-6xl font-extrabold text-white leading-tight">
+                            Sabor e Qualidade em <span class="gold-gradient-text">Cada Fatia.</span>
+                        </h1>
+                        
+                        <p class="text-gray-300 text-base sm:text-lg max-w-2xl mx-auto lg:mx-0 font-light">
+                            Ingredientes selecionados, massa artesanal crocante por fora e macia por dentro, combinados com um ambiente musical aconchegante para você e sua família.
+                        </p>
+
+                        <!-- QUICK ACTION BUTTONS -->
+                        <div class="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-2">
+                            <button onclick="switchTab('menu')" class="bg-gradient-to-r from-brand-red to-brand-crimson hover:from-brand-crimson hover:to-brand-brightRed text-white font-bold px-6 py-3.5 rounded-xl shadow-lg hover:shadow-brand-red/50 transition-all flex items-center gap-2 text-sm sm:text-base">
+                                <i class="fa-solid fa-utensils text-brand-gold"></i> Ver Cardápio Completo
+                            </button>
+
+                            <a href="https://wa.me/5577991663151?text=Ol%C3%A1!%20Gostaria%20de%20fazer%20um%20pedido%20pelo%20WhatsApp." target="_blank" class="bg-brand-whatsapp hover:brightness-110 text-white font-bold px-6 py-3.5 rounded-xl transition-all flex items-center gap-2 text-sm sm:text-base shadow-lg shadow-brand-whatsapp/20">
+                                <i class="fa-brands fa-whatsapp text-xl"></i> Pedir no WhatsApp
+                            </a>
+
+                            <button onclick="switchTab('chat')" class="bg-brand-card border border-brand-gold/40 text-brand-gold hover:bg-brand-gold hover:text-brand-dark font-bold px-5 py-3.5 rounded-xl transition-all flex items-center gap-2 text-sm">
+                                <i class="fa-solid fa-robot"></i> Chamar Chatbot
+                            </button>
+                        </div>
+
+                        <!-- BADGES -->
+                        <div class="pt-4 flex flex-wrap items-center justify-center lg:justify-start gap-6 text-xs text-gray-400 border-t border-brand-border/60">
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-clock text-brand-gold"></i>
+                                <span>Aberto a partir das 18:00</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-motorcycle text-brand-gold"></i>
+                                <span>Entrega Rápida em Itapetinga</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-credit-card text-brand-gold"></i>
+                                <span>Pix / Cartões / Dinheiro</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- HERO IMAGE / FEATURED DISPLAY -->
+                    <div class="lg:col-span-5 flex justify-center">
+                        <div class="relative w-full max-w-sm sm:max-w-md">
+                            <!-- Glow Background -->
+                            <div class="absolute -inset-1 bg-gradient-to-r from-brand-gold to-brand-red rounded-full blur-2xl opacity-30 animate-pulse"></div>
+                            
+                            <div class="relative bg-brand-card p-5 sm:p-6 rounded-3xl border border-brand-border shadow-2xl text-left space-y-5">
+                                <div>
+                                    <span class="bg-brand-gold/15 text-brand-gold border border-brand-gold/30 text-[10px] font-extrabold px-2.5 py-1 rounded-md uppercase tracking-wider">Mais Pedida</span>
+                                    <h3 class="text-white font-serif font-bold text-xl mt-3">Pizza Gabryelle Prime</h3>
+                                    <p class="text-sm text-gray-400 mt-1">Mussarela, peito de peru, catupiry, ovos e orégano.</p>
+                                </div>
+
+                                <div class="bg-brand-dark/80 p-4 rounded-xl border border-brand-border flex items-center justify-between text-left gap-3">
+                                    <div>
+                                        <p class="text-xs text-gray-400">Promoção Hoje:</p>
+                                        <p id="heroPromoTag" class="text-sm font-bold text-brand-gold">Pizza Média por apenas R$ 30,00!</p>
+                                    </div>
+                                    <button onclick="switchTab('menu')" class="bg-brand-red hover:bg-brand-crimson text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all">
+                                        Pedir Agora
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PROMO BANNER SPECIAL SECTION -->
+            <div id="promoSectionHighlight" class="bg-gradient-to-br from-brand-card via-brand-dark to-brand-card border-2 border-brand-gold/40 rounded-2xl p-6 sm:p-8 relative overflow-hidden">
+                <div class="flex flex-col md:flex-row items-center justify-between gap-6">
+                    <div class="space-y-2 text-center md:text-left">
+                        <span class="bg-brand-gold/20 text-brand-gold border border-brand-gold/40 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest">
+                            <i class="fa-solid fa-tags mr-1"></i> Promoção Especial Quarta e Quinta
+                        </span>
+                        <h2 class="text-2xl sm:text-3xl font-serif font-bold text-white">
+                            Sua Pizza Favorita por um Preço Imbatível!
+                        </h2>
+                        <p class="text-gray-300 text-sm max-w-xl">
+                            Todas as quartas e quintas-feiras: <span class="text-brand-gold font-bold">Pizza Média por R$ 30,00</span> (Preço Normal: R$ 43,00) e <span class="text-brand-gold font-bold">Pizza Família por R$ 45,00</span> (Preço Normal: R$ 65,00).
+                        </p>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-3 min-w-max">
+                        <button onclick="switchTab('menu')" class="bg-brand-gold hover:bg-brand-goldLight text-brand-dark font-extrabold px-6 py-3.5 rounded-xl shadow-lg transition-all text-center">
+                            Aproveitar Desconto
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FEATURES / HIGHLIGHTS -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-brand-card p-6 rounded-2xl border border-brand-border hover:border-brand-gold/50 transition-all group">
+                    <div class="w-12 h-12 rounded-xl bg-brand-red/30 border border-brand-red/60 text-brand-gold flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-fire-burner"></i>
+                    </div>
+                    <h3 class="font-serif text-lg font-bold text-white mb-2">Massa Fresca & Forno Quente</h3>
+                    <p class="text-sm text-gray-400">Preparadas diariamente com ingredientes selecionados de alta qualidade para garantir sabor e textura inigualáveis.</p>
+                </div>
+
+                <div class="bg-brand-card p-6 rounded-2xl border border-brand-border hover:border-brand-gold/50 transition-all group">
+                    <div class="w-12 h-12 rounded-xl bg-brand-red/30 border border-brand-red/60 text-brand-gold flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-crown"></i>
+                    </div>
+                    <h3 class="font-serif text-lg font-bold text-white mb-2">Linha Exclusiva Prime</h3>
+                    <p class="text-sm text-gray-400">Sabores especiais como Lombinho Prime, 6 Queijos Prime e Peito de Peru Prime com combinações perfeitas.</p>
+                </div>
+
+                <div class="bg-brand-card p-6 rounded-2xl border border-brand-border hover:border-brand-gold/50 transition-all group">
+                    <div class="w-12 h-12 rounded-xl bg-brand-red/30 border border-brand-red/60 text-brand-gold flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
+                        <i class="fa-solid fa-truck-fast"></i>
+                    </div>
+                    <h3 class="font-serif text-lg font-bold text-white mb-2">Delivery Rápido</h3>
+                    <p class="text-sm text-gray-400">Entregamos sua pizza quentinha no conforto da sua casa com agilidade e embalagem térmica especial.</p>
+                </div>
+            </div>
+
+            <!-- POPULAR FLAVORS PREVIEW -->
+            <div class="space-y-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-2xl font-serif font-bold text-white">Sabores Destaque</h2>
+                        <p class="text-xs text-gray-400">Os queridinhos dos nossos clientes em Itapetinga</p>
+                    </div>
+                    <button onclick="switchTab('menu')" class="text-brand-gold hover:underline text-sm font-semibold flex items-center gap-1">
+                        Ver Todos <i class="fa-solid fa-chevron-right text-xs"></i>
+                    </button>
+                </div>
+
+                <div id="popularGrid" class="grid grid-cols-1 gap-3">
+                    <!-- Populated dynamically via JS -->
+                </div>
+            </div>
+        </section>
+
+
+        <!-- ================= TAB 2: MENU / CARDÁPIO COMPLETE ================= -->
+        <section id="tab-menu" class="hidden space-y-6">
+            <!-- MENU HEADER & DAY TOGGLE -->
+            <div class="bg-brand-card p-6 rounded-2xl border border-brand-border space-y-4">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-2xl font-serif font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-book-open text-brand-gold"></i> Nosso Cardápio
+                        </h2>
+                        <p class="text-xs text-gray-400">Escolha seus sabores preferidos e monte seu pedido rapidamente</p>
+                    </div>
+
+                    <!-- PROMO DAY SELECTOR / DETECTOR -->
+                    <div class="bg-brand-dark p-2 rounded-xl border border-brand-border flex items-center gap-2">
+                        <span class="text-xs text-gray-400 px-2 font-medium">Modo de Preço:</span>
+                        <button id="btnPromoToday" onclick="setPromoMode('auto')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-brand-gold text-brand-dark">
+                            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> <span id="autoPromoLabel">Auto Detectar</span>
+                        </button>
+                        <button id="btnForcePromo" onclick="setPromoMode('promo')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-gray-400 hover:text-white">
+                            Quarta/Quinta (Promo)
+                        </button>
+                        <button id="btnNormalPrice" onclick="setPromoMode('normal')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-gray-400 hover:text-white">
+                            Dias Normais
+                        </button>
+                    </div>
+                </div>
+
+                <!-- SEARCH AND CATEGORY FILTERS -->
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2">
+                    <!-- Search Input -->
+                    <div class="md:col-span-5 relative">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                        <input type="text" id="searchInput" oninput="filterMenu()" placeholder="Buscar por sabor ou ingrediente (ex: Catupiry, Bacon)..." class="w-full bg-brand-dark border border-brand-border rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brand-gold transition-all">
+                    </div>
+
+                    <!-- Category Buttons -->
+                    <div class="md:col-span-7 flex items-center gap-2 overflow-x-auto pb-2 md:pb-0 no-scrollbar">
+                        <button onclick="filterCategory('all')" class="cat-btn active px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all bg-brand-red text-white">
+                            Todos os Itens
+                        </button>
+                        <button onclick="filterCategory('tradicional')" class="cat-btn px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all bg-brand-dark text-gray-300 hover:border-brand-gold border border-brand-border">
+                            Pizzas Tradicionais
+                        </button>
+                        <button onclick="filterCategory('prime')" class="cat-btn px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all bg-brand-dark text-gray-300 hover:border-brand-gold border border-brand-border">
+                            Sabores Prime
+                        </button>
+                        <button onclick="filterCategory('doce')" class="cat-btn px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all bg-brand-dark text-gray-300 hover:border-brand-gold border border-brand-border">
+                            Pizzas Doces
+                        </button>
+                        <button onclick="filterCategory('petisco')" class="cat-btn px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all bg-brand-dark text-gray-300 hover:border-brand-gold border border-brand-border">
+                            Petiscos
+                        </button>
+                        <button onclick="filterCategory('bebida')" class="cat-btn px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all bg-brand-dark text-gray-300 hover:border-brand-gold border border-brand-border">
+                            Bebidas
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PRICE TABLE NOTICE -->
+            <div id="priceNotice" class="bg-brand-card/60 p-4 rounded-xl border border-brand-border text-xs text-gray-300 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-circle-info text-brand-gold text-base"></i>
+                    <span>Escolha primeiro o <strong>tamanho</strong> da pizza. Depois, selecione os sabores.</span>
+                </div>
+                <div id="priceBadgeDisplay" class="font-bold text-brand-gold">
+                    <!-- Updated dynamically -->
+                </div>
+            </div>
+
+            <!-- MENU ITEMS GRID -->
+            <div id="menuGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <!-- Dynamically Populated by JS -->
+            </div>
+        </section>
+
+
+        <!-- ================= TAB 3: CHATBOT INTERATIVO ================= -->
+        <section id="tab-chat" class="hidden space-y-4 max-w-4xl mx-auto">
+            <div class="bg-brand-card rounded-2xl border border-brand-border overflow-hidden flex flex-col h-[650px] shadow-2xl">
+                <!-- CHAT HEADER -->
+                <div class="bg-gradient-to-r from-brand-red via-brand-dark to-brand-card p-4 border-b border-brand-border flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="relative">
+                            <div class="w-10 h-10 rounded-full bg-brand-gold/20 border border-brand-gold flex items-center justify-center text-brand-gold">
+                                <i class="fa-solid fa-robot text-lg"></i>
+                            </div>
+                            <span class="w-3 h-3 bg-brand-whatsapp rounded-full absolute bottom-0 right-0 border-2 border-brand-dark"></span>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-white text-sm">Gabryelle Bot Prime</h3>
+                            <p class="text-[11px] text-gray-400">Atendimento virtual 24/7</p>
+                        </div>
+                    </div>
+                    <button onclick="clearChatHistory()" class="text-xs text-gray-400 hover:text-brand-gold transition-all px-2 py-1 rounded bg-brand-dark/50">
+                        <i class="fa-solid fa-trash-can mr-1"></i> Limpar Chat
+                    </button>
+                </div>
+
+                <!-- CHAT MESSAGES BODY -->
+                <div id="chatMessages" class="flex-grow p-4 overflow-y-auto space-y-4">
+                    <!-- Messages dynamically inserted here -->
+                </div>
+
+                <!-- QUICK REPLIES -->
+                <div class="p-3 bg-brand-dark/90 border-t border-brand-border/60 overflow-x-auto no-scrollbar flex items-center gap-2">
+                    <span class="text-[10px] text-gray-400 font-bold uppercase whitespace-nowrap">Sugestões:</span>
+                    <button onclick="sendQuickReply('Ver Promoções de Hoje')" class="bg-brand-card hover:bg-brand-border text-xs text-brand-gold border border-brand-gold/30 px-3 py-1.5 rounded-full whitespace-nowrap transition-all">
+                        🏷️ Promoções de Hoje
+                    </button>
+                    <button onclick="sendQuickReply('Horário de Funcionamento')" class="bg-brand-card hover:bg-brand-border text-xs text-gray-300 border border-brand-border px-3 py-1.5 rounded-full whitespace-nowrap transition-all">
+                        🕒 Horários
+                    </button>
+                    <button onclick="sendQuickReply('Qual o endereço e como chegar?')" class="bg-brand-card hover:bg-brand-border text-xs text-gray-300 border border-brand-border px-3 py-1.5 rounded-full whitespace-nowrap transition-all">
+                        📍 Endereço
+                    </button>
+                    <button onclick="sendQuickReply('Recomende os sabores mais pedidos')" class="bg-brand-card hover:bg-brand-border text-xs text-gray-300 border border-brand-border px-3 py-1.5 rounded-full whitespace-nowrap transition-all">
+                        ⭐ Mais Pedidos
+                    </button>
+                    <button onclick="sendQuickReply('Formas de Pagamento')" class="bg-brand-card hover:bg-brand-border text-xs text-gray-300 border border-brand-border px-3 py-1.5 rounded-full whitespace-nowrap transition-all">
+                        💳 Pagamento
+                    </button>
+                </div>
+
+                <!-- CHAT INPUT -->
+                <div class="p-3 bg-brand-card border-t border-brand-border flex items-center gap-2">
+                    <input type="text" id="chatInput" onkeypress="handleChatKeyPress(event)" placeholder="Digite sua mensagem ou dúvida sobre o cardápio..." class="flex-grow bg-brand-dark border border-brand-border rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-brand-gold transition-all">
+                    <button onclick="sendChatMessage()" class="bg-brand-red hover:bg-brand-crimson text-white px-5 py-3 rounded-xl transition-all font-bold flex items-center justify-center">
+                        <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- ================= TAB 4: CONTATO & LOCALIZAÇÃO ================= -->
+        <section id="tab-info" class="hidden space-y-8">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <!-- CONTATO E HORÁRIOS -->
+                <div class="lg:col-span-5 space-y-6">
+                    <div class="bg-brand-card p-6 rounded-2xl border border-brand-border space-y-4">
+                        <h2 class="text-2xl font-serif font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-store text-brand-gold"></i> Restaurante e Pizzaria Gabryelle
+                        </h2>
+                        <p class="text-xs text-gray-400">A melhor experiência em sabor e música em Itapetinga - BA</p>
+
+                        <div class="space-y-4 pt-2">
+                            <div class="flex items-start gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-brand-red/20 text-brand-gold flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-location-dot text-lg"></i>
+                                </div>
+                                <div>
+                                    <h4 class="text-xs font-bold text-gray-400 uppercase">Endereço</h4>
+                                    <p class="text-sm font-semibold text-white">R. Treze de Maio, 307</p>
+                                    <p class="text-xs text-gray-400">Itapetinga - BA, 45700-000</p>
+                                </div>
+                            </div>
+
+                            <div class="flex items-start gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-brand-red/20 text-brand-gold flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-phone text-lg"></i>
+                                </div>
+                                <div>
+                                    <h4 class="text-xs font-bold text-gray-400 uppercase">Telefone & WhatsApp</h4>
+                                    <p class="text-sm font-semibold text-white">(77) 99166-3151</p>
+                                    <p class="text-xs text-gray-400">Atendimento e Pedidos de Delivery</p>
+                                </div>
+                            </div>
+
+                            <div class="flex items-start gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-brand-red/20 text-brand-gold flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-clock text-lg"></i>
+                                </div>
+                                <div>
+                                    <h4 class="text-xs font-bold text-gray-400 uppercase">Horário de Atendimento</h4>
+                                    <p class="text-sm font-semibold text-white">Terça a Domingo: 18:00h às 23:30h</p>
+                                    <p class="text-xs text-brand-gold font-medium">Promoções especiais toda Quarta e Quinta!</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-4 flex flex-col gap-2">
+                            <a href="https://wa.me/5577991663151?text=Ol%C3%A1!%20Gostaria%20de%20informa%C3%A7%C3%B5es." target="_blank" class="w-full bg-brand-whatsapp text-white text-center py-3 rounded-xl font-bold text-sm hover:brightness-110 transition-all flex items-center justify-center gap-2">
+                                <i class="fa-brands fa-whatsapp text-lg"></i> Conversar no WhatsApp
+                            </a>
+                            <a href="https://www.google.com/maps/place/Pizzaria+e+Churrascaria+Gabryelle/@-15.2553665,-40.2418047,19z/data=!3m1!4b1!4m6!3m5!1s0x7480bf4263ccbf3:0xba0a991b3675f76b!8m2!3d-15.2553678!4d-40.241161!16s%2Fg%2F1ydkj3c9m?entry=ttu&amp;g_ep=EgoyMDI2MTEwOS4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer" class="w-full bg-brand-dark border border-brand-border text-gray-200 text-center py-3 rounded-xl font-bold text-sm hover:bg-brand-border transition-all flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-diamond-turn-right text-brand-gold"></i> Abrir no GPS / Google Maps
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MAP / VISUAL LOCATION -->
+                <div class="lg:col-span-7">
+                    <div class="bg-brand-card rounded-2xl border border-brand-border p-6 h-full flex flex-col justify-between space-y-4">
+                        <div>
+                            <h3 class="text-xl font-serif font-bold text-white mb-2">Como Chegar até Nós</h3>
+                            <p class="text-xs text-gray-400">Estamos na R. Treze de Maio, 307, em Itapetinga - BA.</p>
+                        </div>
+
+                        <!-- Simulated Interactive Location Card -->
+                        <div class="relative h-80 rounded-xl overflow-hidden border border-brand-border bg-brand-dark flex items-center justify-center group">
+                            <img src="https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?q=80&w=1000&auto=format&fit=crop" class="w-full h-full object-cover opacity-40 group-hover:scale-105 transition-transform duration-700" alt="Mapa Itapetinga">
+                            <div class="absolute inset-0 bg-gradient-to-t from-brand-dark via-transparent to-brand-dark/60"></div>
+                            
+                            <div class="relative z-10 text-center p-6 space-y-3 bg-brand-card/90 backdrop-blur-md rounded-2xl border border-brand-gold/30 max-w-sm">
+                                <div class="w-12 h-12 rounded-full bg-brand-red text-brand-gold mx-auto flex items-center justify-center text-xl shadow-lg">
+                                    <i class="fa-solid fa-location-dot"></i>
+                                </div>
+                                <h4 class="font-bold text-white">R. Treze de Maio, 307</h4>
+                                <p class="text-xs text-gray-300">Itapetinga - BA, 45700-000</p>
+                                <a href="https://www.google.com/maps/place/Pizzaria+e+Churrascaria+Gabryelle/@-15.2553665,-40.2418047,19z/data=!3m1!4b1!4m6!3m5!1s0x7480bf4263ccbf3:0xba0a991b3675f76b!8m2!3d-15.2553678!4d-40.241161!16s%2Fg%2F1ydkj3c9m?entry=ttu&amp;g_ep=EgoyMDI2MTEwOS4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener noreferrer" class="inline-block bg-brand-gold text-brand-dark font-extrabold px-4 py-2 rounded-lg text-xs hover:bg-white transition-all shadow">
+                                    Navegar com Waze / Google Maps
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="bg-brand-card border-t border-brand-border py-8 mt-12 text-center text-xs text-gray-500">
+        <div class="max-w-7xl mx-auto px-4 space-y-3">
+            <p class="font-serif text-gray-300 text-sm">Restaurante e Pizzaria Gabryelle • Sabor e Qualidade em Cada Fatia</p>
+            <p>R. Treze de Maio, 307 • Itapetinga - BA, 45700-000 | Tel: (77) 99166-3151</p>
+            <p class="text-[11px] text-gray-600">© 2026 Restaurante e Pizzaria Gabryelle. Todos os direitos reservados.</p>
+        </div>
+    </footer>
+
+    <!-- CART MODAL -->
+    <div id="cartModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex justify-end transition-opacity duration-300">
+        <div class="bg-brand-card w-full max-w-md h-full flex flex-col justify-between border-l border-brand-border shadow-2xl">
+            <!-- CART HEADER -->
+            <div class="p-4 bg-brand-dark border-b border-brand-border flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-basket-shopping text-brand-gold text-lg"></i>
+                    <h3 class="font-bold text-white text-base">Seu Pedido</h3>
+                </div>
+                <button onclick="toggleCartModal()" class="text-gray-400 hover:text-white p-2">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <!-- CART ITEMS LIST -->
+            <div id="cartItemsList" class="flex-grow p-4 overflow-y-auto space-y-3">
+                <!-- Cart items rendered here -->
+            </div>
+
+            <!-- CART FOOTER & CHECKOUT -->
+            <div class="p-4 bg-brand-dark border-t border-brand-border space-y-4">
+                <!-- Delivery options -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <input type="text" id="cartCustomerName" maxlength="120" autocomplete="name" placeholder="Seu nome" class="w-full bg-brand-card border border-brand-border rounded-lg p-2.5 text-white focus:outline-none focus:border-brand-gold">
+                    <input type="tel" id="cartCustomerPhone" maxlength="30" autocomplete="tel" placeholder="Telefone / WhatsApp" class="w-full bg-brand-card border border-brand-border rounded-lg p-2.5 text-white focus:outline-none focus:border-brand-gold">
+                </div>
+                <div class="space-y-2 text-xs">
+                    <label class="block text-gray-400 font-medium">Tipo de Pedido:</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="optDelivery" onclick="setDeliveryType('delivery')" class="py-2 px-3 rounded-lg font-bold border transition-all bg-brand-red text-white border-brand-red">
+                            <i class="fa-solid fa-motorcycle mr-1"></i> Entrega (Delivery)
+                        </button>
+                        <button id="optPickup" onclick="setDeliveryType('pickup')" class="py-2 px-3 rounded-lg font-bold border transition-all bg-brand-dark text-gray-300 border-brand-border">
+                            <i class="fa-solid fa-bag-shopping mr-1"></i> Retirada no Balcão
+                        </button>
+                    </div>
+                </div>
+
+                <div id="addressFieldGroup" class="space-y-2 text-xs">
+                    <input type="text" id="cartAddress" maxlength="300" placeholder="Bairro e Rua com número (ex: Clodoaldo Costa, Rua 2, #100)" class="w-full bg-brand-card border border-brand-border rounded-lg p-2.5 text-white text-xs focus:outline-none focus:border-brand-gold">
+                    <input type="text" id="cartComplement" maxlength="300" placeholder="Ponto de referência / Complemento" class="w-full bg-brand-card border border-brand-border rounded-lg p-2.5 text-white text-xs focus:outline-none focus:border-brand-gold">
+                </div>
+
+                <div class="space-y-2 text-xs">
+                    <label class="block text-gray-400 font-medium">Forma de Pagamento:</label>
+                    <select id="cartPayment" onchange="updateOnlineChangePreview()" class="w-full bg-brand-card border border-brand-border rounded-lg p-2.5 text-white text-xs focus:outline-none focus:border-brand-gold">
+                        <option value="Pix">Pix (Chave informada no Atendimento)</option>
+                        <option value="Cartão de Crédito/Débito">Cartão de Crédito / Débito (Levar Maquininha)</option>
+                        <option value="Dinheiro">Dinheiro (Informar se precisa de troco)</option>
+                    </select>
+                    <div id="cartChangeOptions" class="hidden space-y-2 text-gray-300">
+                        <label class="flex items-center gap-2"><input id="cartNeedsChange" type="checkbox" onchange="updateOnlineChangePreview()"> Precisa de troco?</label>
+                        <div id="cartChangeFields" class="hidden space-y-1">
+                            <label for="cartChangeFor">Você vai pagar com (R$)</label>
+                            <input id="cartChangeFor" type="number" min="0" step="0.01" inputmode="decimal" oninput="updateOnlineChangePreview()" class="w-full bg-brand-card border border-brand-border rounded-lg p-2.5 text-white">
+                            <p id="cartChangePreview" class="text-brand-gold" role="status"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TOTAL CALCULATION -->
+                <div class="border-t border-brand-border/60 pt-3 space-y-1">
+                    <div class="flex justify-between text-xs text-gray-400">
+                        <span>Subtotal itens:</span>
+                        <span id="cartSubtotal">R$ 0,00</span>
+                    </div>
+                    <div class="flex justify-between text-xs text-gray-400">
+                        <span>Taxa de Entrega (estimada):</span>
+                        <span id="cartDeliveryFee">R$ 5,00</span>
+                    </div>
+                    <div class="flex justify-between text-base font-bold text-white pt-1">
+                        <span>Total Final:</span>
+                        <span id="cartTotal" class="text-brand-gold">R$ 0,00</span>
+                    </div>
+                </div>
+
+                <div id="onlineOrderStatus" role="status" aria-live="polite" class="hidden rounded-xl border border-brand-border bg-brand-dark p-3 text-xs text-gray-200"></div>
+                <button id="submitOnlineOrderButton" onclick="finishOnlineOrder()" class="w-full bg-brand-red hover:brightness-110 text-white font-extrabold py-3.5 rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-brand-red/20">
+                    <i class="fa-solid fa-paper-plane text-lg"></i>
+                    <span>Enviar pedido para a pizzaria</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="pizzaFlavorModal" class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-brand-card w-full max-w-lg max-h-[85vh] flex flex-col rounded-2xl border border-brand-border shadow-2xl">
+            <div class="p-4 border-b border-brand-border">
+                <h3 id="pizzaFlavorTitle" class="font-bold text-white text-lg">Escolha os sabores</h3>
+                <p id="pizzaFlavorHint" class="text-xs text-gray-400 mt-1"></p>
+            </div>
+            <div id="pizzaFlavorOptions" class="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+            <div class="p-4 border-t border-brand-border flex justify-between gap-3">
+                <button onclick="closePizzaFlavorPicker()" class="px-4 py-2 rounded-lg border border-brand-border text-xs text-gray-300 hover:text-white">Voltar aos tamanhos</button>
+                <button id="pizzaFlavorConfirm" onclick="confirmPizzaFlavors()" class="px-4 py-2 rounded-lg bg-brand-red text-white text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed">Adicionar pizza</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- FLOATING CHAT WIDGET BUTTON -->
+    <div class="fixed bottom-20 md:bottom-6 right-6 z-40 flex flex-col items-end gap-2">
+        <button onclick="switchTab('chat')" class="bg-gradient-to-tr from-brand-red to-brand-gold text-white p-4 rounded-full shadow-2xl hover:scale-110 transition-all border-2 border-white/20 flex items-center justify-center group">
+            <i class="fa-solid fa-robot text-2xl"></i>
+            <span class="max-w-0 overflow-hidden whitespace-nowrap group-hover:max-w-xs transition-all duration-300 ease-in-out text-xs font-bold pl-0 group-hover:pl-2">
+                Dúvidas ou Pedidos?
+            </span>
+        </button>
+    </div>
+
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // DATA STRUCTURE: Complete Menu based on uploaded pizza cards & prices
+        const MENU_DATA = [
+            // TRADICIONAIS & ESPECIAS
+            { id: 1, name: "Nordestina", category: "tradicional", desc: "Carne do sol, mussarela, cebola, catupiry e orégano.", popular: true, img: "https://images.unsplash.com/photo-1574071318508-1cdbab80d002?q=80&w=500&auto=format&fit=crop" },
+            { id: 2, name: "Presunto", category: "tradicional", desc: "Mussarela, presunto e orégano.", img: "https://images.unsplash.com/photo-1534308983496-4fabb1a015ee?q=80&w=500&auto=format&fit=crop" },
+            { id: 3, name: "Palmito", category: "tradicional", desc: "Palmito, mussarela, tomate e orégano.", img: "https://images.unsplash.com/photo-1593560708920-61dd98c46a4e?q=80&w=500&auto=format&fit=crop" },
+            { id: 4, name: "Paulistinha", category: "tradicional", desc: "Milho, mussarela, bacon e orégano.", img: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?q=80&w=500&auto=format&fit=crop" },
+            { id: 5, name: "Portuguesa c/ Catupiry", category: "tradicional", desc: "Presunto, mussarela, cebola, ovos, catupiry, azeitonas e orégano.", popular: true, img: "https://images.unsplash.com/photo-1513104890138-7c749659a591?q=80&w=500&auto=format&fit=crop" },
+            { id: 6, name: "Quatro Queijos", category: "tradicional", desc: "Mussarela, catupiry, provolone, parmesão e orégano.", popular: true, img: "https://images.unsplash.com/photo-1573821663912-569905455b1c?q=80&w=500&auto=format&fit=crop" },
+            { id: 7, name: "Romana", category: "tradicional", desc: "Atum, mussarela, tomate e orégano.", img: "https://images.unsplash.com/photo-1588315029754-2dd089d39a15?q=80&w=500&auto=format&fit=crop" },
+            { id: 8, name: "Salaminho", category: "tradicional", desc: "Salaminho, mussarela e orégano.", img: "https://images.unsplash.com/photo-1628840042765-356cda07504e?q=80&w=500&auto=format&fit=crop" },
+            { id: 9, name: "Siciliana", category: "tradicional", desc: "Mussarela, champignon, bacon e orégano.", img: "https://images.unsplash.com/photo-1604382354936-07c5d9983bd3?q=80&w=500&auto=format&fit=crop" },
+            { id: 10, name: "Suprema", category: "tradicional", desc: "Presunto, mussarela, frango, milho, bacon, catupiry e orégano.", img: "https://images.unsplash.com/photo-1534308983496-4fabb1a015ee?q=80&w=500&auto=format&fit=crop" },
+            { id: 11, name: "Texa", category: "tradicional", desc: "Mussarela, calabresa moída, cebola, pimenta, bacon e orégano.", img: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?q=80&w=500&auto=format&fit=crop" },
+            { id: 12, name: "Tomate Seco", category: "tradicional", desc: "Mussarela, tomate seco, manjericão e orégano.", img: "https://images.unsplash.com/photo-1593560708920-61dd98c46a4e?q=80&w=500&auto=format&fit=crop" },
+            { id: 13, name: "À Moda da Casa", category: "tradicional", desc: "Presunto, mussarela, frango, calabresa, ovos, milho, azeitona e orégano.", img: "https://images.unsplash.com/photo-1513104890138-7c749659a591?q=80&w=500&auto=format&fit=crop" },
+            { id: 14, name: "Atum", category: "tradicional", desc: "Atum, cebola, mussarela e orégano.", img: "https://images.unsplash.com/photo-1588315029754-2dd089d39a15?q=80&w=500&auto=format&fit=crop" },
+            { id: 15, name: "Calabresa Acebolada", category: "tradicional", desc: "Calabresa fatiada, cebola, mussarela e orégano.", img: "https://images.unsplash.com/photo-1628840042765-356cda07504e?q=80&w=500&auto=format&fit=crop" },
+            { id: 16, name: "Frango com Catupiry", category: "tradicional", desc: "Frango desfiado, mussarela, catupiry e orégano.", popular: true, img: "https://images.unsplash.com/photo-1574071318508-1cdbab80d002?q=80&w=500&auto=format&fit=crop" },
+
+            // LINE PRIME (SABORES EXCLUSIVOS)
+            { id: 17, name: "Gabryelle Prime", category: "prime", desc: "Mussarela, Peito de Peru, Catupiry especial, Ovos e Orégano.", popular: true, img: "https://images.unsplash.com/photo-1513104890138-7c749659a591?q=80&w=500&auto=format&fit=crop" },
+            { id: 18, name: "Lombinho Prime", category: "prime", desc: "Lombo canadense selecionado, mussarela, catupiry crocante e bacon granulado.", popular: true, img: "https://images.unsplash.com/photo-1604382354936-07c5d9983bd3?q=80&w=500&auto=format&fit=crop" },
+            { id: 19, name: "6 Queijos Prime", category: "prime", desc: "Mussarela, Catupiry, Provolone, Parmesão, Gorgonzola e Requeijão Cremoso.", img: "https://images.unsplash.com/photo-1573821663912-569905455b1c?q=80&w=500&auto=format&fit=crop" },
+            { id: 20, name: "Estrogonofe de Frango", category: "prime", desc: "Tiras de frango ao molho especial, batata palha, mussarela e orégano.", img: "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?q=80&w=500&auto=format&fit=crop" },
+
+            // PIZZAS DOCES
+            { id: 21, name: "Banana com Canela", category: "doce", desc: "Mussarela, banana fatiada, açúcar, canela e leite condensado.", img: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?q=80&w=500&auto=format&fit=crop" },
+            { id: 22, name: "Brigadeiro", category: "doce", desc: "Chocolate ao leite cremoso, granulado gourmet e leite condensado.", img: "https://images.unsplash.com/photo-1579751626657-72bc17010498?q=80&w=500&auto=format&fit=crop" },
+            { id: 23, name: "Nutella c/ Morango", category: "doce", desc: "Base de Nutella pura, morangos frescos fatiados.", popular: true, img: "https://images.unsplash.com/photo-1588315029754-2dd089d39a15?q=80&w=500&auto=format&fit=crop" },
+            { id: 24, name: "Romeo e Julieta", category: "doce", desc: "Mussarela e goiabada cremosa especial.", img: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?q=80&w=500&auto=format&fit=crop" },
+
+            // PETISCOS (PREÇOS FIXOS)
+            { id: 101, name: "Batata Frita Especial", category: "petisco", desc: "Acompanha queijo derretido e bacon crocante.", fixedPrice: 30.00, img: "https://images.unsplash.com/photo-1573080496219-bb080dd4f877?q=80&w=500&auto=format&fit=crop" },
+            { id: 102, name: "Batata Simples", category: "petisco", desc: "Porção generosa e crocante.", fixedPrice: 25.00, img: "https://images.unsplash.com/photo-1573080496219-bb080dd4f877?q=80&w=500&auto=format&fit=crop" },
+            { id: 103, name: "Carne do Sol c/ Aipim", category: "petisco", desc: "Carne do sol acebolada servida com aipim frito dourado.", fixedPrice: 48.00, img: "https://images.unsplash.com/photo-1544025162-d76694265947?q=80&w=500&auto=format&fit=crop" },
+            { id: 104, name: "Carne do Sol c/ Batata Frita", category: "petisco", desc: "Acompanha batata frita bem crocante.", fixedPrice: 55.00, img: "https://images.unsplash.com/photo-1544025162-d76694265947?q=80&w=500&auto=format&fit=crop" },
+            { id: 105, name: "Isca de Frango", category: "petisco", desc: "Tiras de frango empanadas e molho especial da casa.", fixedPrice: 48.00, img: "https://images.unsplash.com/photo-1562967914-608f82629710?q=80&w=500&auto=format&fit=crop" },
+
+            // BEBIDAS (PREÇOS FIXOS)
+            { id: 201, name: "Água Mineral 500ml", category: "bebida", desc: "Sem gás", fixedPrice: 3.00, img: "https://images.unsplash.com/photo-1548839140-29a749e1bc4e?q=80&w=500&auto=format&fit=crop" },
+            { id: 202, name: "Água c/ Gás 500ml", category: "bebida", desc: "Com gás", fixedPrice: 3.50, img: "https://images.unsplash.com/photo-1548839140-29a749e1bc4e?q=80&w=500&auto=format&fit=crop" },
+            { id: 203, name: "Refrigerante Lata", category: "bebida", desc: "Coca-Cola, Guaraná ou Fanta 350ml", fixedPrice: 6.00, img: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?q=80&w=500&auto=format&fit=crop" },
+            { id: 204, name: "Refrigerante 1 Litro", category: "bebida", desc: "Garrafa 1L variados", fixedPrice: 11.00, img: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?q=80&w=500&auto=format&fit=crop" },
+            { id: 205, name: "Suco Polpa 750ml", category: "bebida", desc: "Diversos sabores naturais da polpa", fixedPrice: 12.00, img: "https://images.unsplash.com/photo-1613478223719-2ab802602423?q=80&w=500&auto=format&fit=crop" },
+            { id: 206, name: "Jarra Suco da Fruta 750ml", category: "bebida", desc: "Suco fresco feito da fruta", fixedPrice: 17.00, img: "https://images.unsplash.com/photo-1613478223719-2ab802602423?q=80&w=500&auto=format&fit=crop" },
+            { id: 207, name: "Jarra Suco de Laranja", category: "bebida", desc: "Laranja natural espremida na hora (750ml)", fixedPrice: 17.00, img: "https://images.unsplash.com/photo-1613478223719-2ab802602423?q=80&w=500&auto=format&fit=crop" }
+        ];
+
+        const ORDER_BRIDGE_URL = 'https://yptzvzsygubopgpoewng.supabase.co/functions/v1/order-bridge';
+        const ORDER_BRIDGE_API_KEY = 'sb_publishable_9p-2raPKvQFSYsYEk1LtzA_xsJ9nYMe';
+
+        // STATE APP VARIABLES
+        let currentTab = 'home';
+        let cart = [];
+        let currentCategory = 'all';
+        let promoMode = 'auto'; // 'auto', 'promo', 'normal'
+        let deliveryType = 'delivery'; // 'delivery', 'pickup'
+        let isPromoDayActive = false;
+        let pizzaFlavorSelection = null;
+        let pendingOnlineSubmission = null;
+        let onlineOrderTracking = null;
+        let onlineOrderTrackingTimer = null;
+
+        // ON INITIALIZATION
+        window.addEventListener('DOMContentLoaded', () => {
+            checkDayAndPromo();
+            renderPopularFlavors();
+            renderMenu();
+            initChatbotGreeting();
+            restoreOnlineOrderSession();
+        });
+
+        function roundOnlineMoney(value) {
+            return Math.round((value + Number.EPSILON) * 100) / 100;
+        }
+
+        function buildOnlineOrderPayload(form, items) {
+            const orderItems = items.map(item => ({
+                name: String(item.name),
+                size: String(item.size || 'Padrão'),
+                qty: Number(item.qty),
+                price: roundOnlineMoney(Number(item.price)),
+                flavors: Array.isArray(item.flavors) ? [...item.flavors] : []
+            }));
+            const subtotal = roundOnlineMoney(orderItems.reduce((sum, item) => sum + item.price * item.qty, 0));
+            const deliveryFee = form.deliveryType === 'delivery' ? roundOnlineMoney(form.deliveryFee) : 0;
+
+            return {
+                customer: { name: form.customerName.trim(), phone: form.customerPhone.trim() },
+                items: orderItems,
+                deliveryType: form.deliveryType,
+                address: form.deliveryType === 'delivery' ? form.address.trim() : '',
+                complement: form.complement.trim(),
+                subtotal,
+                deliveryFee,
+                total: roundOnlineMoney(subtotal + deliveryFee),
+                payment: form.payment,
+                ...(form.payment === 'Dinheiro' && typeof form.needsChange === 'boolean'
+                    ? { needsChange: form.needsChange, ...(form.needsChange ? { cashChangeFor: form.cashChangeFor } : {}) }
+                    : {})
+            };
+        }
+
+        function createOnlineOrderIdentity() {
+            const uuidBytes = new Uint8Array(16);
+            const tokenBytes = new Uint8Array(32);
+            window.crypto.getRandomValues(uuidBytes);
+            window.crypto.getRandomValues(tokenBytes);
+            uuidBytes[6] = (uuidBytes[6] & 0x0f) | 0x40;
+            uuidBytes[8] = (uuidBytes[8] & 0x3f) | 0x80;
+            const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+            const uuidHex = hex(uuidBytes);
+
+            return {
+                requestId: `${uuidHex.slice(0, 8)}-${uuidHex.slice(8, 12)}-${uuidHex.slice(12, 16)}-${uuidHex.slice(16, 20)}-${uuidHex.slice(20)}`,
+                trackingToken: hex(tokenBytes)
+            };
+        }
+
+        function setOnlineOrderStatus(message, tone = 'info') {
+            const status = document.getElementById('onlineOrderStatus');
+            const colors = {
+                info: 'border-brand-border bg-brand-dark text-gray-200',
+                success: 'border-emerald-500/50 bg-emerald-500/10 text-emerald-100',
+                error: 'border-red-500/50 bg-red-500/10 text-red-100'
+            };
+            status.textContent = message;
+            status.className = `rounded-xl border p-3 text-xs ${colors[tone] || colors.info}`;
+        }
+
+        async function sendOnlineOrderRequest() {
+            const response = await fetch(ORDER_BRIDGE_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'apikey': ORDER_BRIDGE_API_KEY },
+                body: JSON.stringify({
+                    action: 'submit_order',
+                    requestId: pendingOnlineSubmission.requestId,
+                    trackingToken: pendingOnlineSubmission.trackingToken,
+                    payload: pendingOnlineSubmission.payload
+                }),
+                credentials: 'omit',
+                cache: 'no-store'
+            });
+            let result;
+            try {
+                result = await response.json();
+            } catch {
+                throw new Error('Resposta inválida do servidor. Tente novamente.');
+            }
+            if (!response.ok) throw new Error(result.error || `Falha no servidor (${response.status}).`);
+            if (!result.order?.id) throw new Error('O servidor não confirmou o recebimento do pedido.');
+            return result.order;
+        }
+
+        function saveOnlineOrderTracking(orderId, trackingToken) {
+            onlineOrderTracking = { orderId, trackingToken };
+            try {
+                sessionStorage.setItem('gabryelle-online-order-tracking', JSON.stringify(onlineOrderTracking));
+            } catch (error) {
+                console.error('Não foi possível salvar o acompanhamento do pedido nesta sessão:', error);
+            }
+            startOnlineOrderTracking();
+        }
+
+        function restoreOnlineOrderSession() {
+            try {
+                const pending = sessionStorage.getItem('gabryelle-online-order-pending');
+                if (pending) {
+                    const submission = JSON.parse(pending);
+                    if (!/^[0-9a-f-]{36}$/i.test(submission.requestId || '')
+                        || !/^[0-9a-f]{64}$/i.test(submission.trackingToken || '')
+                        || !submission.payload || typeof submission.payload !== 'object') {
+                        throw new Error('Dados de envio pendente inválidos.');
+                    }
+                    pendingOnlineSubmission = submission;
+                    document.querySelector('#submitOnlineOrderButton span').textContent = 'Tentar envio novamente';
+                    setOnlineOrderStatus('Há um envio sem confirmação nesta sessão. Toque para repetir com segurança, sem duplicar o pedido.', 'error');
+                    return;
+                }
+                const saved = sessionStorage.getItem('gabryelle-online-order-tracking');
+                if (saved) {
+                    const tracking = JSON.parse(saved);
+                    if (typeof tracking.orderId !== 'string' || !/^[0-9a-f]{64}$/i.test(tracking.trackingToken || '')) {
+                        throw new Error('Dados de acompanhamento inválidos.');
+                    }
+                    onlineOrderTracking = tracking;
+                    startOnlineOrderTracking();
+                }
+            } catch (error) {
+                console.error('Não foi possível restaurar o pedido desta sessão:', error);
+            }
+        }
+
+        function startOnlineOrderTracking() {
+            if (onlineOrderTrackingTimer) clearTimeout(onlineOrderTrackingTimer);
+            document.getElementById('onlineOrderStatus').classList.remove('hidden');
+            pollOnlineOrderStatus();
+        }
+
+        async function pollOnlineOrderStatus() {
+            if (!onlineOrderTracking) return;
+            try {
+                const response = await fetch(ORDER_BRIDGE_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'apikey': ORDER_BRIDGE_API_KEY },
+                    body: JSON.stringify({ action: 'order_status', ...onlineOrderTracking }),
+                    credentials: 'omit',
+                    cache: 'no-store'
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.error || `Falha no servidor (${response.status}).`);
+                if (result.order.status === 'accepted') {
+                    setOnlineOrderStatus('Pedido aceito pela pizzaria e enviado para preparo.', 'success');
+                    return;
+                }
+                if (result.order.status === 'rejected') {
+                    setOnlineOrderStatus(
+                        result.order.rejection_reason
+                            ? `A pizzaria não pôde aceitar o pedido: ${result.order.rejection_reason}`
+                            : 'A pizzaria não pôde aceitar o pedido. Entre em contato para mais informações.',
+                        'error'
+                    );
+                    return;
+                }
+                setOnlineOrderStatus('Pedido recebido. Aguardando confirmação da pizzaria.');
+            } catch (error) {
+                console.error('Falha ao consultar o status do pedido online:', error);
+                setOnlineOrderStatus('Pedido enviado. Não foi possível atualizar o acompanhamento agora; a pizzaria recebeu o pedido.');
+            }
+            onlineOrderTrackingTimer = setTimeout(pollOnlineOrderStatus, 8000);
+        }
+
+        async function finishOnlineOrder() {
+            const button = document.getElementById('submitOnlineOrderButton');
+            const buttonLabel = button.querySelector('span');
+            if (button.disabled) return;
+
+            if (!pendingOnlineSubmission) {
+                if (cart.length === 0) {
+                    alert("Seu carrinho está vazio! Adicione itens do cardápio.");
+                    return;
+                }
+
+                const customerName = document.getElementById('cartCustomerName').value.trim();
+                const customerPhone = document.getElementById('cartCustomerPhone').value.trim();
+                const address = document.getElementById('cartAddress').value;
+                const complement = document.getElementById('cartComplement').value;
+                const payment = document.getElementById('cartPayment').value;
+                const needsChange = payment === 'Dinheiro' && document.getElementById('cartNeedsChange').checked;
+                const cashChangeRaw = document.getElementById('cartChangeFor').value;
+
+                if (!customerName || !customerPhone) {
+                    alert("Por favor, informe seu nome e telefone para enviar o pedido.");
+                    return;
+                }
+                if (!/^[+()\d\s.-]{8,30}$/.test(customerPhone)) {
+                    alert("Informe um telefone válido com DDD.");
+                    return;
+                }
+                if (deliveryType === 'delivery' && !address.trim()) {
+                    alert("Por favor, preencha o endereço de entrega.");
+                    return;
+                }
+                if (cart.length > 30 || cart.some(item => !Number.isInteger(item.qty) || item.qty < 1 || item.qty > 50)) {
+                    alert("O pedido pode ter até 30 itens diferentes e no máximo 50 unidades de cada item.");
+                    return;
+                }
+                const totalCents = Math.round((cart.reduce((sum, item) => sum + item.price * item.qty, 0) + (deliveryType === 'delivery' ? 5 : 0)) * 100);
+                const cashChangeFor = Number(cashChangeRaw);
+                if (needsChange && (!/^\d+(?:\.\d{1,2})?$/.test(cashChangeRaw) || !Number.isFinite(cashChangeFor)
+                    || cashChangeFor > 1000000 || Math.round(cashChangeFor * 100) <= totalCents)) {
+                    alert('Informe um valor para troco maior que o total, com até duas casas decimais.');
+                    return;
+                }
+
+                const form = {
+                    customerName,
+                    customerPhone,
+                    deliveryType,
+                    address,
+                    complement,
+                    deliveryFee: 5,
+                    payment,
+                    needsChange: payment === 'Dinheiro' ? needsChange : undefined,
+                    cashChangeFor: needsChange ? Math.round(cashChangeFor * 100) / 100 : undefined
+                };
+                pendingOnlineSubmission = {
+                    ...createOnlineOrderIdentity(),
+                    payload: buildOnlineOrderPayload(form, cart)
+                };
+                try {
+                    sessionStorage.setItem('gabryelle-online-order-pending', JSON.stringify(pendingOnlineSubmission));
+                } catch (error) {
+                    pendingOnlineSubmission = null;
+                    console.error('Não foi possível proteger o envio contra duplicidade nesta sessão:', error);
+                    setOnlineOrderStatus('Não foi possível iniciar um envio seguro neste navegador. Permita o armazenamento da sessão e tente novamente.', 'error');
+                    return;
+                }
+            }
+
+            button.disabled = true;
+            buttonLabel.textContent = 'Enviando pedido...';
+            setOnlineOrderStatus('Enviando seu pedido com segurança para a pizzaria.');
+            try {
+                const order = await sendOnlineOrderRequest();
+                const trackingToken = pendingOnlineSubmission.trackingToken;
+                pendingOnlineSubmission = null;
+                try {
+                    sessionStorage.removeItem('gabryelle-online-order-pending');
+                } catch (error) {
+                    console.error('Não foi possível limpar o envio pendente da sessão:', error);
+                }
+                cart = [];
+                updateCartUI();
+                setOnlineOrderStatus('Pedido recebido pela pizzaria. Aguardando confirmação.');
+                saveOnlineOrderTracking(order.id, trackingToken);
+            } catch (error) {
+                console.error('Falha ao enviar pedido online:', error);
+                setOnlineOrderStatus(`${error.message} Toque em “Tentar envio novamente” para repetir com segurança, sem duplicar o pedido.`, 'error');
+                buttonLabel.textContent = 'Tentar envio novamente';
+            } finally {
+                button.disabled = false;
+                if (!pendingOnlineSubmission) buttonLabel.textContent = 'Enviar pedido para a pizzaria';
+            }
+        }
+
+        // CHECK DAY OF WEEK (Wednesday = 3, Thursday = 4)
+        function checkDayAndPromo() {
+            const today = new Date();
+            const dayOfWeek = today.getDay(); // 0: Sun, 1: Mon, ..., 3: Wed, 4: Thu
+            
+            if (promoMode === 'auto') {
+                isPromoDayActive = (dayOfWeek === 3 || dayOfWeek === 4);
+            } else if (promoMode === 'promo') {
+                isPromoDayActive = true;
+            } else {
+                isPromoDayActive = false;
+            }
+
+            // Update Top Banner
+            const bannerText = document.getElementById('bannerText');
+            const heroPromoTag = document.getElementById('heroPromoTag');
+            const autoPromoLabel = document.getElementById('autoPromoLabel');
+            const priceBadgeDisplay = document.getElementById('priceBadgeDisplay');
+
+            const daysMap = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
+            const currentDayName = daysMap[dayOfWeek];
+
+            if (isPromoDayActive) {
+                bannerText.innerHTML = `🔥 <strong>PROMOÇÃO ATIVA (${currentDayName}):</strong> Pizza Média por <strong>R$ 30,00</strong> e Família por <strong>R$ 45,00</strong>!`;
+                heroPromoTag.innerText = "HOJE É DIA DE PROMOÇÃO! Média R$ 30 | Família R$ 45";
+                priceBadgeDisplay.innerText = "⚡ Preços de Promoção (Quarta/Quinta) Aplicados!";
+            } else {
+                bannerText.innerHTML = `🍕 HOJE (${currentDayName}): Preços padrão ativos! Aproveite nossas pizzas a partir de R$ 43,00.`;
+                heroPromoTag.innerText = "Pizza Média R$ 43,00 | Grande R$ 55,00 | Família R$ 65,00";
+                priceBadgeDisplay.innerText = "Preços Padrão: Média R$ 43,00 | Grande R$ 55,00 | Família R$ 65,00";
+            }
+
+            if (autoPromoLabel) {
+                autoPromoLabel.innerText = `Auto (${currentDayName})`;
+            }
+
+            renderMenu();
+        }
+
+        function setPromoMode(mode) {
+            promoMode = mode;
+            
+            // Toggle active classes on buttons
+            document.getElementById('btnPromoToday').className = mode === 'auto' ? "px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-brand-gold text-brand-dark" : "px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-gray-400 hover:text-white";
+            document.getElementById('btnForcePromo').className = mode === 'promo' ? "px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-brand-gold text-brand-dark" : "px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-gray-400 hover:text-white";
+            document.getElementById('btnNormalPrice').className = mode === 'normal' ? "px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-brand-gold text-brand-dark" : "px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-gray-400 hover:text-white";
+
+            checkDayAndPromo();
+        }
+
+        // TAB SWITCHING LOGIC
+        function switchTab(tabId) {
+            currentTab = tabId;
+            ['home', 'menu', 'chat', 'info'].forEach(t => {
+                const sec = document.getElementById(`tab-${t}`);
+                const navBtn = document.getElementById(`nav-${t}`);
+                const mobBtn = document.getElementById(`mob-${t}`);
+
+                if (t === tabId) {
+                    sec.classList.remove('hidden');
+                    if (navBtn) {
+                        navBtn.className = "px-5 py-2 rounded-full text-sm font-medium transition-all text-white bg-brand-red shadow";
+                    }
+                    if (mobBtn) {
+                        mobBtn.className = "flex flex-col items-center gap-1 text-brand-gold text-xs font-medium";
+                    }
+                } else {
+                    sec.classList.add('hidden');
+                    if (navBtn) {
+                        navBtn.className = "px-5 py-2 rounded-full text-sm font-medium transition-all text-gray-300 hover:text-white hover:bg-brand-border";
+                    }
+                    if (mobBtn) {
+                        mobBtn.className = "flex flex-col items-center gap-1 text-gray-400 text-xs font-medium";
+                    }
+                }
+            });
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // RENDER POPULAR FLAVORS ON HOMEPAGE
+        function renderPopularFlavors() {
+            const popularGrid = document.getElementById('popularGrid');
+            const popularItems = MENU_DATA.filter(item => item.popular).slice(0, 4);
+
+            popularGrid.innerHTML = popularItems.map(item => `
+                <div class="w-full bg-brand-card p-5 rounded-2xl border border-brand-border hover:border-brand-gold/50 transition-all flex items-center justify-between gap-4">
+                    <div class="min-w-0">
+                        <span class="text-[10px] font-bold uppercase text-brand-gold">Destaque</span>
+                        <h3 class="font-serif font-bold text-white text-base">${item.name}</h3>
+                        <p class="text-xs text-gray-400 mt-1">${item.desc}</p>
+                    </div>
+                    <button onclick="switchTab('menu'); setTimeout(() => filterMenu('${item.name}'), 100)" class="shrink-0 bg-brand-dark border border-brand-border hover:bg-brand-red hover:border-brand-red text-white px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-cart-plus text-brand-gold"></i> Montar Pedido
+                        </button>
+                </div>
+            `).join('');
+        }
+
+        function getAvailablePizzaFlavors() {
+            const searchVal = document.getElementById('searchInput')?.value.trim().toLowerCase() || '';
+            return MENU_DATA.filter(item => {
+                const isPizza = item.category !== 'petisco' && item.category !== 'bebida';
+                const matchesCategory = currentCategory === 'all' || item.category === currentCategory;
+                const matchesSearch = item.name.toLowerCase().includes(searchVal) ||
+                    item.desc.toLowerCase().includes(searchVal);
+                return isPizza && matchesCategory && matchesSearch;
+            });
+        }
+
+        // RENDER COMPLETE MENU
+        function renderMenu() {
+            const menuGrid = document.getElementById('menuGrid');
+            const searchVal = document.getElementById('searchInput')?.value.trim().toLowerCase() || '';
+            const pizzaFlavors = getAvailablePizzaFlavors();
+            const fixedItems = MENU_DATA.filter(item => {
+                const isFixedPrice = item.category === 'petisco' || item.category === 'bebida';
+                const matchesCategory = currentCategory === 'all' || item.category === currentCategory;
+                const matchesSearch = item.name.toLowerCase().includes(searchVal) ||
+                    item.desc.toLowerCase().includes(searchVal);
+                return isFixedPrice && matchesCategory && matchesSearch;
+            });
+
+            if (pizzaFlavors.length === 0 && fixedItems.length === 0) {
+                menuGrid.innerHTML = `
+                    <div class="col-span-full py-12 text-center text-gray-400 space-y-3">
+                        <i class="fa-solid fa-pizza-slice text-4xl text-brand-border"></i>
+                        <p class="text-sm">Nenhum item encontrado com esse termo.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const pizzaSizes = [
+                { size: 'Média', portions: '6 pedaços', maxFlavors: 2, price: isPromoDayActive ? 30.00 : 43.00 },
+                { size: 'Grande', portions: '8 pedaços', maxFlavors: 3, price: 55.00 },
+                { size: 'Família', portions: '10 a 12 pedaços', maxFlavors: 4, price: isPromoDayActive ? 45.00 : 65.00 }
+            ];
+            const pizzaCards = pizzaFlavors.length > 0
+                ? pizzaSizes.map(option => `
+                    <button type="button" onclick="openPizzaFlavorPicker('${option.size}', ${option.price})"
+                        class="w-full text-left bg-brand-card p-5 rounded-2xl border border-brand-border hover:border-brand-gold/60 transition-all group">
+                        <span class="flex items-center justify-between gap-4">
+                            <span>
+                                <span class="block font-serif font-bold text-white text-lg">Pizza ${option.size}</span>
+                                <span class="block text-xs text-gray-400 mt-1">${option.portions} · até ${option.maxFlavors} sabores</span>
+                            </span>
+                            <span class="text-right shrink-0">
+                                <span class="block text-[10px] text-gray-400">a partir de</span>
+                                <span class="block font-extrabold text-brand-gold">R$ ${option.price.toFixed(2)}</span>
+                            </span>
+                        </span>
+                        <span class="mt-4 flex items-center justify-between border-t border-brand-border/60 pt-3 text-xs font-bold text-gray-300 group-hover:text-white">
+                            Escolher tamanho e sabores <i class="fa-solid fa-chevron-right text-brand-gold"></i>
+                        </span>
+                    </button>
+                `).join('')
+                : '';
+
+            const fixedItemCards = fixedItems.map(item => `
+                    <div class="w-full bg-brand-card p-5 rounded-2xl border border-brand-border hover:border-brand-gold/60 transition-all flex items-center justify-between gap-4">
+                        <div class="min-w-0">
+                            <span class="text-[10px] text-gray-400 uppercase font-bold">${item.category}</span>
+                            <h3 class="font-serif font-bold text-white text-lg">${item.name}</h3>
+                            <p class="text-xs text-gray-400 mt-1">${item.desc}</p>
+                        </div>
+                        <div class="shrink-0 flex items-center gap-4">
+                            <span class="font-extrabold text-brand-gold whitespace-nowrap">R$ ${item.fixedPrice.toFixed(2)}</span>
+                            <button onclick="addToCart(${item.id}, 'Padrão', ${item.fixedPrice})" class="bg-brand-dark hover:bg-brand-red border border-brand-border hover:border-brand-red text-white px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5">
+                                <i class="fa-solid fa-plus"></i> Adicionar
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+
+            menuGrid.innerHTML = `${pizzaCards}${fixedItemCards}`;
+        }
+
+        // FILTER CATEGORY
+        function filterCategory(cat) {
+            currentCategory = cat;
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                btn.className = "cat-btn px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all bg-brand-dark text-gray-300 hover:border-brand-gold border border-brand-border";
+            });
+            event.target.className = "cat-btn active px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all bg-brand-red text-white";
+            renderMenu();
+        }
+
+        function filterMenu(text) {
+            if (text) {
+                document.getElementById('searchInput').value = text;
+            }
+            renderMenu();
+        }
+
+        // CART MANAGEMENT
+        function addToCart(itemId, size, price) {
+            const item = MENU_DATA.find(i => i.id === itemId);
+            if (!item) return;
+
+            const cartIndex = cart.findIndex(c => c.id === itemId && c.size === size);
+
+            if (cartIndex > -1) {
+                cart[cartIndex].qty += 1;
+            } else {
+                cart.push({
+                    id: itemId,
+                    name: item.name,
+                    size: size,
+                    price: price,
+                    qty: 1
+                });
+            }
+
+            updateCartUI();
+            showNotification(`"${item.name} (${size})" adicionado ao pedido!`);
+        }
+
+        function openPizzaFlavorPicker(size, price) {
+            const maxFlavors = { 'Média': 2, 'Grande': 3, 'Família': 4 }[size];
+            if (!maxFlavors) return;
+            const availableFlavors = getAvailablePizzaFlavors();
+            if (availableFlavors.length === 0) return;
+            const modal = document.getElementById('pizzaFlavorModal');
+            pizzaFlavorSelection = {
+                size,
+                price,
+                maxFlavors,
+                availableFlavors,
+                selectedIds: new Set()
+            };
+            document.getElementById('pizzaFlavorTitle').textContent = `Pizza ${size} — escolha os sabores`;
+            renderPizzaFlavorOptions();
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function renderPizzaFlavorOptions() {
+            if (!pizzaFlavorSelection) return;
+            const flavors = pizzaFlavorSelection.availableFlavors;
+            const selectedCount = pizzaFlavorSelection.selectedIds.size;
+            document.getElementById('pizzaFlavorHint').textContent =
+                `Selecione de 1 a ${pizzaFlavorSelection.maxFlavors} sabores. Você pode escolher menos. Selecionados: ${selectedCount}/${pizzaFlavorSelection.maxFlavors}.`;
+            document.getElementById('pizzaFlavorOptions').innerHTML = flavors.map(item => {
+                const selected = pizzaFlavorSelection.selectedIds.has(item.id);
+                const disabled = !selected && selectedCount >= pizzaFlavorSelection.maxFlavors;
+                return `<button type="button" onclick="togglePizzaFlavor(${item.id})" ${disabled ? 'disabled' : ''}
+                    class="text-left rounded-xl border p-3 transition ${selected
+                        ? 'border-brand-gold bg-brand-gold/10 text-white'
+                        : 'border-brand-border bg-brand-dark text-gray-300 hover:border-brand-gold'} ${disabled ? 'opacity-40 cursor-not-allowed' : ''}">
+                    <span class="flex items-center justify-between gap-2 text-sm font-bold">
+                        <span>${item.name}</span>
+                        <i class="fa-solid ${selected ? 'fa-circle-check text-brand-gold' : 'fa-circle text-gray-600'}"></i>
+                    </span>
+                    <span class="block text-[11px] text-gray-400 mt-1">${item.desc}</span>
+                </button>`;
+            }).join('');
+            const confirmButton = document.getElementById('pizzaFlavorConfirm');
+            confirmButton.disabled = selectedCount < 1;
+            confirmButton.textContent = selectedCount
+                ? `Adicionar pizza com ${selectedCount} sabor(es)`
+                : 'Escolha pelo menos um sabor';
+        }
+
+        function togglePizzaFlavor(itemId) {
+            if (!pizzaFlavorSelection) return;
+            const selectedIds = pizzaFlavorSelection.selectedIds;
+            if (selectedIds.has(itemId)) {
+                selectedIds.delete(itemId);
+            } else if (selectedIds.size < pizzaFlavorSelection.maxFlavors) {
+                selectedIds.add(itemId);
+            }
+            renderPizzaFlavorOptions();
+        }
+
+        function closePizzaFlavorPicker() {
+            document.getElementById('pizzaFlavorModal').classList.add('hidden');
+            document.getElementById('pizzaFlavorModal').classList.remove('flex');
+            pizzaFlavorSelection = null;
+        }
+
+        function confirmPizzaFlavors() {
+            if (!pizzaFlavorSelection || pizzaFlavorSelection.selectedIds.size < 1) return;
+            const chosen = MENU_DATA.filter(item => pizzaFlavorSelection.selectedIds.has(item.id));
+            const flavors = chosen.map(item => item.name);
+            const size = pizzaFlavorSelection.size;
+            const price = pizzaFlavorSelection.price;
+            const flavorKey = flavors.slice().sort().join('|');
+            const existing = cart.find(item =>
+                item.isPizza && item.size === size && item.flavors.slice().sort().join('|') === flavorKey
+            );
+            if (existing) {
+                existing.qty += 1;
+            } else {
+                cart.push({
+                    id: `pizza-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+                    name: `Pizza ${size}`,
+                    size,
+                    flavors,
+                    isPizza: true,
+                    price,
+                    qty: 1
+                });
+            }
+            closePizzaFlavorPicker();
+            updateCartUI();
+            showNotification(`Pizza ${size} com ${flavors.join(' + ')} adicionada ao pedido!`);
+        }
+
+        function updateCartQuantity(index, change) {
+            cart[index].qty += change;
+            if (cart[index].qty <= 0) {
+                cart.splice(index, 1);
+            }
+            updateCartUI();
+        }
+
+        function updateOnlineChangePreview() {
+            const cash = document.getElementById('cartPayment').value === 'Dinheiro';
+            const needsChange = cash && document.getElementById('cartNeedsChange').checked;
+            document.getElementById('cartChangeOptions').classList.toggle('hidden', !cash);
+            document.getElementById('cartChangeFields').classList.toggle('hidden', !needsChange);
+            const raw = document.getElementById('cartChangeFor').value;
+            const amount = Number(raw);
+            const totalCents = Math.round((cart.reduce((sum, item) => sum + item.price * item.qty, 0) + (deliveryType === 'delivery' ? 5 : 0)) * 100);
+            const valid = /^\d+(?:\.\d{1,2})?$/.test(raw) && Number.isFinite(amount) && Math.round(amount * 100) > totalCents;
+            document.getElementById('cartChangePreview').textContent = valid
+                ? `Troco previsto: R$ ${((Math.round(amount * 100) - totalCents) / 100).toFixed(2).replace('.', ',')}`
+                : 'Informe um valor maior que o total, com até duas casas decimais.';
+        }
+
+        function updateCartUI() {
+            const cartBadge = document.getElementById('cartBadge');
+            const cartItemsList = document.getElementById('cartItemsList');
+            const cartSubtotal = document.getElementById('cartSubtotal');
+            const cartDeliveryFee = document.getElementById('cartDeliveryFee');
+            const cartTotal = document.getElementById('cartTotal');
+
+            const totalItems = cart.reduce((acc, i) => acc + i.qty, 0);
+            const subtotal = cart.reduce((acc, i) => acc + (i.price * i.qty), 0);
+            const fee = deliveryType === 'delivery' ? 5.00 : 0.00;
+            const total = subtotal + fee;
+
+            // Badge count
+            if (totalItems > 0) {
+                cartBadge.innerText = totalItems;
+                cartBadge.classList.remove('hidden');
+            } else {
+                cartBadge.classList.add('hidden');
+            }
+
+            // Render List
+            if (cart.length === 0) {
+                cartItemsList.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-center text-gray-400 space-y-3 py-12">
+                        <i class="fa-solid fa-basket-shopping text-4xl text-brand-border"></i>
+                        <p class="text-sm">Seu carrinho está vazio.</p>
+                        <button onclick="toggleCartModal(); switchTab('menu');" class="bg-brand-red text-white px-4 py-2 rounded-xl text-xs font-bold">
+                            Ver Cardápio
+                        </button>
+                    </div>
+                `;
+            } else {
+                cartItemsList.innerHTML = cart.map((item, index) => `
+                    <div class="bg-brand-dark p-3 rounded-xl border border-brand-border flex items-center justify-between gap-3">
+                        <div class="flex-grow">
+                            <h4 class="text-sm font-bold text-white">${item.name}</h4>
+                            ${item.flavors?.length ? `<p class="text-[11px] text-gray-300 mt-1">${item.flavors.map(flavor => `<span class="block">• ${flavor}</span>`).join('')}</p>` : ''}
+                            <p class="text-xs text-brand-gold font-medium mt-1">Tam: ${item.size} • R$ ${item.price.toFixed(2)}</p>
+                        </div>
+                        <div class="flex items-center gap-2 bg-brand-card p-1 rounded-lg border border-brand-border">
+                            <button onclick="updateCartQuantity(${index}, -1)" class="w-6 h-6 rounded bg-brand-dark text-gray-300 font-bold hover:text-white flex items-center justify-center text-xs">
+                                -
+                            </button>
+                            <span class="text-xs font-bold text-white px-1">${item.qty}</span>
+                            <button onclick="updateCartQuantity(${index}, 1)" class="w-6 h-6 rounded bg-brand-dark text-gray-300 font-bold hover:text-white flex items-center justify-center text-xs">
+                                +
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            cartSubtotal.innerText = `R$ ${subtotal.toFixed(2)}`;
+            cartDeliveryFee.innerText = deliveryType === 'delivery' ? `R$ ${fee.toFixed(2)}` : 'Grátis';
+            cartTotal.innerText = `R$ ${total.toFixed(2)}`;
+            updateOnlineChangePreview();
+        }
+
+        function setDeliveryType(type) {
+            deliveryType = type;
+            const btnDel = document.getElementById('optDelivery');
+            const btnPic = document.getElementById('optPickup');
+            const addrField = document.getElementById('addressFieldGroup');
+
+            if (type === 'delivery') {
+                btnDel.className = "py-2 px-3 rounded-lg font-bold border transition-all bg-brand-red text-white border-brand-red";
+                btnPic.className = "py-2 px-3 rounded-lg font-bold border transition-all bg-brand-dark text-gray-300 border-brand-border";
+                addrField.classList.remove('hidden');
+            } else {
+                btnPic.className = "py-2 px-3 rounded-lg font-bold border transition-all bg-brand-red text-white border-brand-red";
+                btnDel.className = "py-2 px-3 rounded-lg font-bold border transition-all bg-brand-dark text-gray-300 border-brand-border";
+                addrField.classList.add('hidden');
+            }
+            updateCartUI();
+        }
+
+        function toggleCartModal() {
+            const modal = document.getElementById('cartModal');
+            modal.classList.toggle('hidden');
+            updateCartUI();
+        }
+
+        // CHATBOT SIMULATION LOGIC
+        const chatMessages = document.getElementById('chatMessages');
+
+        function initChatbotGreeting() {
+            chatMessages.innerHTML = `
+                <div class="chat-bubble-bot p-3.5 max-w-[85%] text-xs leading-relaxed space-y-2">
+                    <p>👋 Olá! Seja bem-vindo ao <strong>Restaurante e Pizzaria Gabryelle</strong>!</p>
+                    <p>Eu sou o assistente virtual Gabryelle Bot. Como posso te ajudar hoje?</p>
+                </div>
+            `;
+        }
+
+        function sendChatMessage() {
+            const input = document.getElementById('chatInput');
+            const text = input.value.trim();
+            if (!text) return;
+
+            appendUserMessage(text);
+            input.value = '';
+
+            setTimeout(() => {
+                processBotResponse(text);
+            }, 600);
+        }
+
+        function sendQuickReply(text) {
+            appendUserMessage(text);
+            setTimeout(() => {
+                processBotResponse(text);
+            }, 600);
+        }
+
+        function handleChatKeyPress(e) {
+            if (e.key === 'Enter') {
+                sendChatMessage();
+            }
+        }
+
+        function appendUserMessage(text) {
+            const div = document.createElement('div');
+            div.className = 'flex justify-end';
+            div.innerHTML = `
+                <div class="chat-bubble-user p-3.5 max-w-[85%] text-xs leading-relaxed">
+                    ${text}
+                </div>
+            `;
+            chatMessages.appendChild(div);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function processBotResponse(query) {
+            const q = query.toLowerCase();
+            let botReply = "";
+
+            if (q.includes("promo") || q.includes("quarta") || q.includes("quinta") || q.includes("desconto") || q.includes("hoje")) {
+                botReply = `
+                    🔥 <strong>Promoções Especiais de Quarta e Quinta:</strong><br><br>
+                    • <strong>Pizza Média</strong> por apenas <strong>R$ 30,00</strong> (Preço normal: R$ 43,00)<br>
+                    • <strong>Pizza Família</strong> por apenas <strong>R$ 45,00</strong> (Preço normal: R$ 65,00)<br><br>
+                    Nos outros dias os valores são: Média R$ 43, Grande R$ 55 e Família R$ 65.<br><br>
+                    <button onclick="switchTab('menu')" class="mt-2 bg-brand-gold text-brand-dark px-3 py-1 rounded text-[11px] font-bold">Ver Cardápio e Pedir</button>
+                `;
+            } else if (q.includes("horario") || q.includes("hora") || q.includes("aberto") || q.includes("fecha")) {
+                botReply = `
+                    🕒 <strong>Horário de Funcionamento:</strong><br><br>
+                    Atendemos de <strong>Terça a Domingo</strong>, das <strong>18:00h às 23:30h</strong>.<br>
+                    Fechamos apenas nas segundas-feiras para descanso da equipe.
+                `;
+            } else if (q.includes("onde") || q.includes("endereço") || q.includes("chegar") || q.includes("local") || q.includes("rua")) {
+                botReply = `
+                    📍 <strong>Nossa Localização:</strong><br><br>
+                    Estamos na <strong>R. Treze de Maio, 307, Itapetinga - BA, 45700-000</strong>.<br><br>
+                    <a href="https://maps.google.com/?q=R.+Treze+de+Maio,+307,+Itapetinga,+BA,+45700-000" target="_blank" rel="noopener noreferrer" class="text-brand-gold underline font-bold">Clique aqui para abrir no Google Maps</a>.
+                `;
+            } else if (q.includes("mais pedido") || q.includes("recomend") || q.includes("sabor") || q.includes("sugestão")) {
+                botReply = `
+                    ⭐ <strong>Sabores Destaque e Mais Pedidos:</strong><br><br>
+                    1. <strong>Gabryelle Prime:</strong> Mussarela, Peito de Peru, Catupiry especial e Ovos.<br>
+                    2. <strong>Lombinho Prime:</strong> Lombo canadense, catupiry crocante e bacon.<br>
+                    3. <strong>Nordestina:</strong> Carne do sol com catupiry e cebola.<br>
+                    4. <strong>Frango com Catupiry:</strong> Clássica, super recheada.<br>
+                    5. <strong>Nutella c/ Morango:</strong> Para quem ama uma pizza doce perfeita!
+                `;
+            } else if (q.includes("pagamento") || q.includes("pix") || q.includes("cartão") || q.includes("dinheiro")) {
+                botReply = `
+                    💳 <strong>Formas de Pagamento Aceitas:</strong><br><br>
+                    • <strong>Pix</strong> (Envio do comprovante)<br>
+                    • <strong>Cartões de Crédito e Débito</strong> (Levamos a maquininha na entrega)<br>
+                    • <strong>Dinheiro</strong> (Com troco se necessário)
+                `;
+            } else if (q.includes("pedir") || q.includes("fazer pedido") || q.includes("comprar")) {
+                botReply = `
+                    🍕 Você pode montar seu pedido diretamente na nossa aba de <strong>Cardápio</strong> e enviar para a pizzaria por aqui, ou falar agora mesmo com nosso atendente humano clicando abaixo:<br><br>
+                    <a href="https://wa.me/5577991663151?text=Ol%C3%A1!%20Quero%20fazer%20um%20pedido." target="_blank" class="inline-block bg-brand-whatsapp text-white px-3 py-1.5 rounded text-[11px] font-bold">Falar com Atendente no WhatsApp</a>
+                `;
+            } else {
+                botReply = `
+                    Desculpe, não entendi perfeitamente. Mas posso te ajudar com:<br>
+                    • Ver as promoções ativas<br>
+                    • Saber nosso endereço em Itapetinga<br>
+                    • Ver os horários de atendimento<br>
+                    • Ver os sabores mais pedidos<br><br>
+                    Se preferir, clique no botão de WhatsApp para falar direto com nossa equipe!
+                `;
+            }
+
+            const div = document.createElement('div');
+            div.className = 'flex justify-start';
+            div.innerHTML = `
+                <div class="chat-bubble-bot p-3.5 max-w-[85%] text-xs leading-relaxed space-y-2">
+                    ${botReply}
+                </div>
+            `;
+            chatMessages.appendChild(div);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function clearChatHistory() {
+            initChatbotGreeting();
+        }
+
+        function showNotification(msg) {
+            const toast = document.createElement('div');
+            toast.className = 'fixed top-20 right-4 z-50 bg-brand-gold text-brand-dark px-4 py-2.5 rounded-xl font-bold text-xs shadow-2xl transition-all duration-300 flex items-center gap-2';
+            toast.innerHTML = `<i class="fa-solid fa-circle-check text-base"></i> ${msg}`;
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 2500);
+        }
+    </script>
+</body>
+</html>
