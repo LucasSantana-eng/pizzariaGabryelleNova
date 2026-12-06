@@ -331,6 +331,33 @@ test('new table and counter orders print only production; delivery and pickup al
     ]);
 });
 
+test('delivery receipts are rasterized sequentially while both copies are attempted', async () => {
+    let activePrints = 0;
+    let maxActivePrints = 0;
+    const printResults = [false, true];
+    const context = {
+        printCopyCount: () => 1,
+        printThermal: async () => {
+            activePrints++;
+            maxActivePrints = Math.max(maxActivePrints, activePrints);
+            await Promise.resolve();
+            activePrints--;
+            return printResults.shift();
+        },
+        toast: message => { throw new Error(message); }
+    };
+    const printBothThermal = extractFunction(
+        '        async function printBothThermal(',
+        '        async function testConfiguredPrinter(',
+        'printBothThermal',
+        context
+    );
+
+    assert.equal(await printBothThermal({ id: 5, type: 'DELIVERY' }), false);
+    assert.equal(maxActivePrints, 1);
+    assert.equal(printResults.length, 0);
+});
+
 test('online pickup remains identified as pickup when imported into the POS', async () => {
     let imported;
     const context = {
@@ -495,6 +522,12 @@ test('cashier processes one remote preview and reports printer failure', async (
     assert.equal(calls[1][0], 'table_preview_result');
     assert.equal(calls[1][1].printed, false);
     assert.equal(context.tablePreviewWorkerBusy, false);
+});
+
+test('remote table preview fallback checks for missed notifications at least every two seconds', () => {
+    const interval = html.match(/setInterval\(processTablePreviewPrintJob,\s*(\d+)\)/);
+    assert.ok(interval, 'Could not find the remote preview worker interval');
+    assert.ok(Number(interval[1]) <= 2000);
 });
 
 test('cashier reuses a printed waiter preview only while the table remains unchanged', async () => {

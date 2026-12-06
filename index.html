@@ -3005,7 +3005,9 @@ R$ 130,00
                     scrollX: 0,
                     scrollY: 0,
                     logging: false,
-                    useCORS: false
+                    useCORS: false,
+                    // Evita processar elementos do PDV que não fazem parte do recibo.
+                    ignoreElements: element => element.parentNode === document.body && element !== wrapper
                 });
                 if (!canvas.width || !canvas.height || canvas.width > outputWidth || canvas.height > 10_000) {
                     throw new Error('O recibo renderizado excede as dimensões aceitas pela impressora.');
@@ -3013,30 +3015,55 @@ R$ 130,00
                 const context = canvas.getContext('2d', { willReadFrequently: true });
                 if (!context) throw new Error('Não foi possível preparar a imagem do recibo.');
                 const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-                for (let index = 0; index < pixels.data.length; index += 4) {
-                    const luminance = pixels.data[index] * 0.299
-                        + pixels.data[index + 1] * 0.587
-                        + pixels.data[index + 2] * 0.114;
-                    const shade = luminance < 160 ? 0 : 255;
-                    pixels.data[index] = shade;
-                    pixels.data[index + 1] = shade;
-                    pixels.data[index + 2] = shade;
-                    pixels.data[index + 3] = 255;
+                const rowLength = canvas.width * 4;
+                const rowsPerChunk = 128;
+                for (let startRow = 0; startRow < canvas.height; startRow += rowsPerChunk) {
+                    const endIndex = Math.min((startRow + rowsPerChunk) * rowLength, pixels.data.length);
+                    for (let index = startRow * rowLength; index < endIndex; index += 4) {
+                        const luminance = pixels.data[index] * 0.299
+                            + pixels.data[index + 1] * 0.587
+                            + pixels.data[index + 2] * 0.114;
+                        const shade = luminance < 160 ? 0 : 255;
+                        pixels.data[index] = shade;
+                        pixels.data[index + 1] = shade;
+                        pixels.data[index + 2] = shade;
+                        pixels.data[index + 3] = 255;
+                    }
+                    if (startRow + rowsPerChunk < canvas.height) {
+                        await new Promise(resolve => window.setTimeout(resolve, 0));
+                    }
                 }
                 context.putImageData(pixels, 0, 0);
-                const imageBase64 = canvas.toDataURL('image/png').split(',')[1];
-                if (imageBase64.length > 430 * 1024) {
+                const imageBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                if (!imageBlob) throw new Error('Não foi possível codificar a imagem do recibo.');
+                const maxBase64Length = 430 * 1024;
+                if (Math.ceil(imageBlob.size / 3) * 4 > maxBase64Length) {
                     throw new Error('A imagem do recibo excede o limite aceito pelo agente de impressão.');
                 }
+                const bytes = new Uint8Array(await imageBlob.arrayBuffer());
+                let binary = '';
+                const bytesPerChunk = 0x8000;
+                for (let offset = 0; offset < bytes.length; offset += bytesPerChunk) {
+                    binary += String.fromCharCode(...bytes.subarray(offset, offset + bytesPerChunk));
+                }
+                const imageBase64 = btoa(binary);
                 return imageBase64;
             } finally {
                 wrapper.remove();
             }
         }
 
+        const renderedReceiptCache = new Map();
         async function sendQzPrint(printer, markup) {
             if (!printer) throw new Error('Selecione uma impressora para cada via.');
-            const imageBase64 = await renderThermalMarkup(markup);
+            let rendering = renderedReceiptCache.get(markup);
+            if (!rendering) {
+                rendering = renderThermalMarkup(markup);
+                renderedReceiptCache.set(markup, rendering);
+                if (renderedReceiptCache.size > 8) renderedReceiptCache.delete(renderedReceiptCache.keys().next().value);
+                rendering.catch(() => renderedReceiptCache.delete(markup));
+            }
+            const imageBase64 = await rendering;
             const response = await sendPrintAgentCommand({
                 type: 'print',
                 printerName: printer,
@@ -3061,7 +3088,7 @@ R$ 130,00
             setInterval(() => {
                 if (isPrintAgentConnected()) publishPrintAgentPresence(true);
             }, PRINT_AGENT_PRESENCE_HEARTBEAT_MS);
-            setInterval(processTablePreviewPrintJob, 30000);
+            setInterval(processTablePreviewPrintJob, 2000);
             setInterval(updateMesaAgeIndicators, 30000);
             if (printAgentToken) {
                 connectPrintAgent().catch(error => {
@@ -5332,10 +5359,9 @@ R$ 130,00
                 toast('Configure ao menos uma via disponível para impressão deste tipo de pedido.');
                 return false;
             }
-            const results = await Promise.all([
-                productionCopies ? printThermal('kitchen', order.id, order) : Promise.resolve(true),
-                standardCopies ? printThermal('caixa', order.id, order) : Promise.resolve(true)
-            ]);
+            const results = [];
+            if (productionCopies) results.push(await printThermal('kitchen', order.id, order));
+            if (standardCopies) results.push(await printThermal('caixa', order.id, order));
             return results.every(Boolean);
         }
 
