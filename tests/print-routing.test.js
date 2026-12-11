@@ -227,12 +227,13 @@ test('table additions use distinct print keys for the same order without reprint
 
 test('remote table updates print only the newly added batch', () => {
     const printed = [];
+    const events = [];
     const old = { id: 7, type: 'MESA', mesa: 2, paid: false, status: 'PENDENTE',
         tableBatches: [{ id: 'a', items: [{ name: 'Pizza' }], printRequested: true }] };
     const context = {
         S: { _revision: 1, orders: [old] }, sharedStateSaveCount: 0, sharedStateUpdatedAt: '',
-        DEF: { cats: {} }, normalizeCaixaState() {}, renderAll() {}, updateRolePermissions() {},
-        scheduleRemoteOrderPrint: order => printed.push(order), save() {}, toast() {},
+        DEF: { cats: {} }, normalizeCaixaState() {}, renderAll() { events.push('render'); }, updateRolePermissions() {},
+        scheduleRemoteOrderPrint: order => { printed.push(order); events.push('print'); }, save() {}, toast() {},
         isOrderOpen: order => !order.paid && order.status !== 'CANCELADO',
         qzSettings: { enabled: true }, isPrintAgentConnected: () => true
     };
@@ -245,6 +246,34 @@ test('remote table updates print only the newly added batch', () => {
     assert.equal(printed[0].id, 7);
     assert.equal(printed[0].tableBatchPrintId, 'b');
     assert.deepEqual(printed[0].items, [{ name: 'Refrigerante' }]);
+    assert.deepEqual(events, ['print', 'render']);
+});
+
+test('shared state polling uses a shorter fallback only on the printing computer', async () => {
+    const timers = [];
+    let connected = true;
+    let syncs = 0;
+    const context = {
+        sharedStateSyncTimer: null,
+        isPrintAgentConnected: () => connected,
+        syncSharedState: async () => { syncs++; },
+        setTimeout: (callback, delay) => { timers.push({ callback, delay }); return timers.length; }
+    };
+    const schedule = extractFunction(
+        '        function scheduleSharedStateSync(',
+        '        function requestUrgentStateSync(',
+        'scheduleSharedStateSync', context
+    );
+    schedule();
+    assert.equal(timers[0].delay, 1000);
+    connected = false;
+    await timers[0].callback();
+    assert.equal(syncs, 1);
+    assert.equal(timers[1].delay, 5000);
+    connected = true;
+    await timers[1].callback();
+    assert.equal(syncs, 2);
+    assert.equal(timers[2].delay, 1000);
 });
 
 test('legacy print service prints only new table batches and marks each once', async () => {
@@ -541,7 +570,7 @@ test('cashier reuses a printed waiter preview only while the table remains uncha
     const messages = [];
     const elements = new Map();
     const context = {
-        window: { GabryelleMesa: shared }, printedWaiterPreviews: previews,
+        window: { GabryelleMesa: shared }, printedWaiterPreviews: previews, pendingTablePreviews: new Map(),
         tablePreviewWorkerBusy: false, lastTablePreviewWorkerError: '',
         currentUser: { id: 1, name: 'Caixa' }, isPrintAgentConnected: () => true,
         PRINT_AGENT_PRESENCE_SOURCE_ID: 'caixa-1',
@@ -550,7 +579,7 @@ test('cashier reuses a printed waiter preview only while the table remains uncha
         isOrderOpen: order => !order.paid && order.status !== 'CANCELADO',
         pendingPaymentTarget: null,
         createMesaBill: (number, entries) => shared.createMesaBill(number, entries, null, 'Caixa'),
-        printTablePreview: value => calls.push(value),
+        printTablePreview: async value => { calls.push(value); return true; },
         money: String, PAYS: [], addPaymentLine() {}, updatePaymentPreview() {},
         $: id => {
             if (!elements.has(id)) elements.set(id, { classList: { toggle() {}, add() {}, remove() {} }, value: '', textContent: '', innerHTML: '', checked: false });
@@ -569,11 +598,13 @@ test('cashier reuses a printed waiter preview only while the table remains uncha
         'openPaymentModal',
         context
     );
+    extractFunction('        function ensureTablePreviewPrinted(', '        function initRealtimeOnlineOrders(', 'ensureTablePreviewPrinted', context);
     await processJob();
     assert.match(messages.at(-1), /mesa 2.*pagamento/);
     openPayment(orders, 2);
     assert.equal(calls.length, 0);
-    await processJob();
+    openPayment(orders, 2);
+    assert.equal(calls.length, 0);
     orders[0].items[0].qty = 2;
     orders[0].sub = 100;
     orders[0].svc = 10;
@@ -581,9 +612,64 @@ test('cashier reuses a printed waiter preview only while the table remains uncha
     openPayment(orders, 2);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].total, 110);
+    await new Promise(resolve => setImmediate(resolve));
+    openPayment(orders, 2);
+    assert.equal(calls.length, 1);
     const adjustment = shared.createMesaBill(2, orders, { removeService: true, discounts: [0], totalCents: 10000 });
     assert.equal(adjustment.svc, 0);
     assert.equal(adjustment.total, 100);
+});
+
+test('automatic table preview waits for printing and retries after a failure', async () => {
+    const shared = require('../mesa-conta-compartilhada.js');
+    let resolvePrint;
+    let calls = 0;
+    const context = {
+        window: { GabryelleMesa: shared }, printedWaiterPreviews: new Map(),
+        pendingTablePreviews: new Map(), console, toast() {},
+        printTablePreview: () => { calls++; return new Promise(resolve => { resolvePrint = resolve; }); }
+    };
+    const ensure = extractFunction('        function ensureTablePreviewPrinted(', '        function initRealtimeOnlineOrders(', 'ensureTablePreviewPrinted', context);
+    const bill = shared.createMesaBill(2, [{ id: 1, items: [{ name: 'Pizza', qty: 1, price: 10 }], total: 10 }]);
+    assert.equal(ensure(bill), 'solicitada');
+    assert.equal(ensure(bill), 'solicitada');
+    assert.equal(calls, 1);
+    resolvePrint(false);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(ensure(bill), 'solicitada');
+    assert.equal(calls, 2);
+    resolvePrint(true);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(ensure(bill), 'impressa');
+    assert.equal(calls, 2);
+});
+
+test('a late preview confirmation cannot replace a newer table preview or restore one cleared at payment', async () => {
+    const shared = require('../mesa-conta-compartilhada.js');
+    const resolvers = [];
+    const context = {
+        window: { GabryelleMesa: shared }, printedWaiterPreviews: new Map(),
+        pendingTablePreviews: new Map(), console, toast() {},
+        printTablePreview: () => new Promise(resolve => resolvers.push(resolve))
+    };
+    const ensure = extractFunction('        function ensureTablePreviewPrinted(', '        function initRealtimeOnlineOrders(', 'ensureTablePreviewPrinted', context);
+    const order = { id: 1, items: [{ name: 'Pizza', qty: 1, price: 10 }], total: 10 };
+    const first = shared.createMesaBill(2, [order]);
+    const second = shared.createMesaBill(2, [{ ...order, items: [{ ...order.items[0], qty: 2 }], total: 20 }]);
+    ensure(first);
+    ensure(second);
+    resolvers[0](true);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(context.printedWaiterPreviews.has(2), false);
+    resolvers[1](true);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(context.printedWaiterPreviews.get(2), shared.previewSignature(second));
+    ensure(first);
+    context.printedWaiterPreviews.delete(2);
+    context.pendingTablePreviews.delete(2);
+    resolvers[2](true);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(context.printedWaiterPreviews.has(2), false);
 });
 
 test('opening table payment refreshes shared orders and refuses an unconfirmed state', async () => {
@@ -648,7 +734,7 @@ test('table and delivery order numbers are prominent on their receipts', async (
             tableMessage: ''
         },
         tkEnd: '',
-        window: {}
+        window: { GabryelleMesa: require('../mesa-conta-compartilhada.js') }
     };
     const thermalMarkup = extractFunction(
         '        async function thermalMarkup(',
@@ -696,7 +782,7 @@ test('receipts never request a logo', async () => {
         thermalBrandMarkup: async (...args) => { assert.equal(args.length, 0); return '<div>Restaurante</div>'; },
         where: order => order.type, esc: String, money: String,
         S: { menu: { ac: [] } }, qzSettings: { layoutDensity: 'compact', options: {} },
-        tkEnd: '', window: {}
+        tkEnd: '', window: { GabryelleMesa: require('../mesa-conta-compartilhada.js') }
     };
     const thermalMarkup = extractFunction(
         '        async function thermalMarkup(',
@@ -847,6 +933,7 @@ test('order management groups table items without changing the saved lines', () 
         window: { GabryelleMesa: shared }, $: id => elements[id],
         stLabel: () => ['Aberta', 'gold'], isOrderOpen: () => true,
         canClearOrderHistory: () => false, esc: String, money: String,
+        orderSelectedDrivers: new Map(),
         where: () => 'Mesa 2', expandedOrderId: 1, isAdmin: () => false,
         canHandleOnlineOrders: () => false, lucide: { createIcons() {} }
     };
@@ -868,7 +955,7 @@ test('table receipts omit item sequence numbers while preserving quantities and 
         thermalBrandMarkup: async () => '', where: () => 'Delivery',
         esc: String, money: String, S: { menu: { ac: [] } },
         qzSettings: { layoutDensity: 'compact', options: { showItemNumber: true } },
-        tkEnd: '', window: {}
+        tkEnd: '', window: { GabryelleMesa: require('../mesa-conta-compartilhada.js') }
     };
     const thermalMarkup = extractFunction(
         '        async function thermalMarkup(',
@@ -885,6 +972,38 @@ test('table receipts omit item sequence numbers while preserving quantities and 
         const delivery = await thermalMarkup(type, { ...order, type: 'DELIVERY' });
         assert.match(delivery, /1\. 2x/);
     }
+});
+
+test('table account printing groups equivalent items without changing kitchen tickets or order lines', async () => {
+    const shared = require('../mesa-conta-compartilhada.js');
+    const context = {
+        thermalBrandMarkup: async () => '', where: order => order.type,
+        esc: String, money: String, S: { menu: { ac: [] } },
+        qzSettings: { layoutDensity: 'compact', options: { showItemPrice: true } },
+        tkEnd: '', window: { GabryelleMesa: shared }
+    };
+    const thermalMarkup = extractFunction(
+        '        async function thermalMarkup(',
+        '        async function printThermal(',
+        'thermalMarkup',
+        context
+    );
+    const item = { name: 'Refrigerante', category: 'Bebidas', qty: 1, price: 6, det: [], obs: '' };
+    const order = {
+        id: 8, type: 'MESA', mesa: 2, at: Date.now(), accountPreview: true,
+        items: [{ ...item }, { ...item }, { ...item }, { ...item, price: 7 }, { ...item, obs: 'Sem gelo' }],
+        sub: 31, total: 31
+    };
+    const before = JSON.stringify(order);
+    for (const receipt of [order, { ...order, accountPreview: false }]) {
+        const markup = await thermalMarkup('caixa', receipt);
+        assert.match(markup, /3x Refrigerante<\/span><span>18<\/span>/);
+        assert.equal((markup.match(/1x Refrigerante/g) || []).length, 2);
+        assert.match(markup, /OBS: Sem gelo/);
+    }
+    const kitchen = await thermalMarkup('kitchen', order);
+    assert.equal((kitchen.match(/1x REFRIGERANTE/g) || []).length, 5);
+    assert.equal(JSON.stringify(order), before);
 });
 
 test('delivery change receipt clearly distinguishes removed and added items', async () => {
@@ -939,6 +1058,7 @@ test('closing a table persists adjustments and payment allocations including a f
     ];
     const context = {
         S: { orders, caixa: { movs: [] } },
+        printedWaiterPreviews: new Map(), pendingTablePreviews: new Map(),
         PAYS: ['Dinheiro', 'PIX'],
         orderCancellationPending: false,
         paymentSaving: false,
@@ -987,6 +1107,7 @@ test('table payment records proportional service once even when the discount cov
     ];
     const context = {
         S: { orders, caixa: { movs: [] } }, paymentSaving: false, orderCancellationPending: false,
+        printedWaiterPreviews: new Map(), pendingTablePreviews: new Map(),
         supabaseClient: null, pendingPaymentTarget: { mesaNumber: 2, orderIds: ['1', '2'] },
         caixaAberto: () => true, mesaOrders: () => orders, isOrderOpen: order => !order.paid,
         readPaymentDraft: () => ({
@@ -1008,6 +1129,7 @@ test('table payment records the paid service once while retaining both payment a
     const orders = [{ id: 1, type: 'MESA', mesa: 2, total: 110, svc: 10, items: [] }];
     const context = {
         S: { orders, caixa: { movs: [] } }, paymentSaving: false, orderCancellationPending: false,
+        printedWaiterPreviews: new Map(), pendingTablePreviews: new Map(),
         supabaseClient: null, pendingPaymentTarget: { mesaNumber: 2, orderIds: ['1'] },
         caixaAberto: () => true, mesaOrders: () => orders, isOrderOpen: order => !order.paid,
         readPaymentDraft: () => ({
@@ -1033,6 +1155,7 @@ test('a table can be fully discounted and closed without a payment', async () =>
     const orders = [{ id: 1, type: 'MESA', mesa: 2, total: 22, svc: 2, items: [] }];
     const context = {
         S: { orders, caixa: { movs: [] } },
+        printedWaiterPreviews: new Map(), pendingTablePreviews: new Map(),
         PAYS: ['Dinheiro'],
         orderCancellationPending: false,
         paymentSaving: false,

@@ -90,7 +90,7 @@ confira as permissões e solicite a atualização do cache da API com
   substitui texto já presente na caixa. Em outros casos, copie e envie
   manualmente. Confira a conversa e a entrega da mensagem; um clique em enviar
   não confirma a entrega. Os seletores do WhatsApp podem mudar.
-- O botão lateral recolhe o painel sem descartar o rascunho. Rascunho, comanda e
+- O botão na lateral, ao centro da tela, recolhe o painel sem descartar o rascunho. Rascunho, comanda e
   tentativa pendente ficam no armazenamento local do navegador, não o PIN.
 
 ## Resultado desconhecido e duplicação

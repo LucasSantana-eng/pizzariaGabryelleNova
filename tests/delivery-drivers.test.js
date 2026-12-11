@@ -39,7 +39,7 @@ function setupDispatch(overrides = {}) {
     return { context, order, driver, messages, saves: () => saves, dispatch };
 }
 
-test('KDS filters pending orders by service type while preserving table batches and selected drivers', () => {
+test('KDS filters pending orders by service type and directs delivery dispatch to order management', () => {
     const item = name => ({ name, qty: 1, det: [] });
     const orders = [
         { id: 1, type: 'DELIVERY', status: 'PENDENTE', items: [item('Delivery')] },
@@ -55,35 +55,32 @@ test('KDS filters pending orders by service type while preserving table batches 
         'kds-count': { textContent: '' },
         'kds-cards-container': { innerHTML: '' }
     };
-    let driverSelections = [];
     const context = {
         S: { orders, deliveryDrivers: [{ id: 'driver-1', name: 'Ana' }] },
         $: id => elements[id],
-        document: { querySelectorAll: () => driverSelections },
         printOrderType: order => order.type === 'DELIVERY' ? 'DELIVERY' :
             order.type === 'MESA' ? 'MESA' : order.serviceType === 'RETIRADA' ? 'RETIRADA' : 'BALCAO',
         where: order => order.type,
         orderAgeMinutes: () => 0, formatOrderAge: () => '0 min',
         ORDER_DELAY_MINUTES: 60, esc: String
     };
-    const render = extract('        const kdsSelectedDrivers = new Map();', '        // ---------- Mesas ----------', 'renderKDS', context);
+    const render = extract('        function renderKDS()', '        // ---------- Mesas ----------', 'renderKDS', context);
     const before = JSON.stringify(orders);
     render();
     assert.equal(elements['kds-count'].textContent, '4 Pedidos Pendentes');
     assert.match(elements['kds-cards-container'].innerHTML, /kdsDone\(3,1\)/);
     assert.doesNotMatch(elements['kds-cards-container'].innerHTML, /Finalizado/);
 
-    driverSelections = [{ dataset: { deliveryDriver: '1' }, value: 'driver-1' }];
     elements['kds-filter'].value = 'RETIRADA';
     render();
     assert.equal(elements['kds-count'].textContent, '1 Pedido Pendente');
     assert.match(elements['kds-cards-container'].innerHTML, /Retirada/);
     assert.doesNotMatch(elements['kds-cards-container'].innerHTML, /Delivery/);
 
-    driverSelections = [];
     elements['kds-filter'].value = 'DELIVERY';
     render();
-    assert.match(elements['kds-cards-container'].innerHTML, /value="driver-1" selected/);
+    assert.match(elements['kds-cards-container'].innerHTML, /EXPEDIR NA GESTÃO DE PEDIDOS/);
+    assert.doesNotMatch(elements['kds-cards-container'].innerHTML, /delivery-driver-1|kdsDone\(1\)/);
     assert.doesNotMatch(elements['kds-cards-container'].innerHTML, /Retirada/);
     for (const [filter, expected] of [['MESA', 'Mesa'], ['BALCAO', 'Balcão']]) {
         elements['kds-filter'].value = filter;
@@ -95,6 +92,36 @@ test('KDS filters pending orders by service type while preserving table batches 
     render();
     assert.equal(elements['kds-count'].textContent, '4 Pedidos Pendentes');
     assert.equal(JSON.stringify(orders), before);
+});
+
+test('order management offers dispatch for pending deliveries and preserves selections on rerender', () => {
+    const orders = [
+        { id: 1, type: 'DELIVERY', status: 'PENDENTE', cli: 'Ana', items: [], total: 10 },
+        { id: 2, type: 'DELIVERY', status: 'PRONTO', cli: 'Bia', items: [], total: 10 },
+        { id: 3, type: 'BALCAO', status: 'PENDENTE', items: [], total: 10 }
+    ];
+    const elements = { 'clear-order-history': { classList: { toggle() {} } }, 'orders-list-body': {} };
+    const selections = new Map();
+    const context = {
+        S: { orders, deliveryDrivers: [{ id: 'driver-1', name: 'Carlos' }] },
+        orderSelectedDrivers: selections, $: id => elements[id],
+        stLabel: () => ['Status', 'gold'], isOrderOpen: () => true,
+        canClearOrderHistory: () => false, esc: String, money: String,
+        where: () => 'Balcão', expandedOrderId: null, isAdmin: () => false,
+        canHandleOnlineOrders: () => false, lucide: { createIcons() {} }
+    };
+    const render = extract('        function renderOrdersList()', '        function limparHistoricoPedidos(', 'renderOrdersList', context);
+    render();
+    assert.match(elements['orders-list-body'].innerHTML, /id="delivery-driver-1"/);
+    assert.match(elements['orders-list-body'].innerHTML, /onclick="kdsDone\(1\)"/);
+    assert.doesNotMatch(elements['orders-list-body'].innerHTML, /id="delivery-driver-[23]"/);
+    selections.set('1', 'driver-1');
+    render();
+    assert.match(elements['orders-list-body'].innerHTML, /value="driver-1" selected/);
+    orders[0].status = 'PRONTO';
+    render();
+    assert.equal(selections.has('1'), false);
+    assert.doesNotMatch(elements['orders-list-body'].innerHTML, /id="delivery-driver-1"/);
 });
 
 test('dispatch records the selected driver and fee once even for a paid delivery', async () => {

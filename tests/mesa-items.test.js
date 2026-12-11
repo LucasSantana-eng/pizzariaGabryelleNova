@@ -42,6 +42,116 @@ function order(overrides = {}) {
     };
 }
 
+function setupTransfer(orders, options = {}) {
+    const messages = [];
+    let saves = 0;
+    let renders = 0;
+    const context = {
+        S: { orders }, TABLE_COUNT: 50, selectedMesa: 2,
+        mesaTransferPending: false, mesaItemUpdatePending: false, paymentSaving: false,
+        kdsTableUpdatePending: false, orderCancellationPending: false, orderCreationPending: false,
+        pendingPaymentTarget: options.payment || null, currentUser: { name: 'Garçom' },
+        supabaseClient: options.online ? {} : null,
+        $: () => ({ value: options.destination === undefined ? '3' : options.destination }),
+        mesaOrders: number => context.S.orders.filter(entry => entry.type === 'MESA' &&
+            Number(entry.mesa) === number && !entry.paid && entry.status !== 'CANCELADO'),
+        confirm: () => options.confirm !== false,
+        syncSharedState: options.sync || (async () => true),
+        save: async () => { saves++; return options.saved !== false; },
+        renderAll: () => { renders++; },
+        toast: message => messages.push(message)
+    };
+    const first = html.indexOf('        async function transferirMesa(');
+    const last = html.indexOf('        async function removerItemMesa(', first);
+    assert.ok(first !== -1 && last !== -1);
+    vm.runInNewContext(`${html.slice(first, last)}\nthis.transfer = transferirMesa;`, context);
+    return { context, messages, saves: () => saves, renders: () => renders };
+}
+
+test('transfers all open orders to a free table preserving items, totals and kitchen batches', async () => {
+    const first = order({ tableBatches: [{ id: 'a', status: 'PENDENTE' }] });
+    const second = order({ id: 2, status: 'PRONTO' });
+    const paid = order({ id: 3, paid: true });
+    const before = [first, second].map(entry => JSON.stringify({ ...entry, mesa: 3 }));
+    const env = setupTransfer([first, second, paid]);
+    await env.context.transfer(2);
+    assert.deepEqual([first, second].map(entry => JSON.stringify(entry)), before);
+    assert.equal(paid.mesa, 2);
+    assert.equal(env.context.selectedMesa, 3);
+    assert.equal(env.saves(), 1);
+    assert.equal(env.renders(), 1);
+    assert.match(env.messages[0], /transferida.*cozinha/i);
+});
+
+test('transfer rejects invalid or occupied destinations, open payment and declined confirmation', async () => {
+    for (const options of [
+        { destination: '' }, { destination: '2' }, { destination: '51' }, { destination: '3.5' },
+        { payment: { mesaNumber: 2 } }, { confirm: false }
+    ]) {
+        const source = order();
+        const env = setupTransfer([source], options);
+        await env.context.transfer(2);
+        assert.equal(source.mesa, 2);
+        assert.equal(env.saves(), 0);
+    }
+    const env = setupTransfer([order(), order({ id: 2, mesa: 3 })]);
+    await env.context.transfer(2);
+    assert.match(env.messages[0], /ocupada/);
+    assert.equal(env.saves(), 0);
+});
+
+test('transfer checks synchronization and refuses changes to either table from another device', async () => {
+    const source = order();
+    const changed = setupTransfer([source], { online: true, sync: async () => { source.total = 99; return true; } });
+    await changed.context.transfer(2);
+    assert.equal(source.mesa, 2);
+    assert.match(changed.messages[0], /alterada em outro dispositivo/);
+    assert.equal(changed.saves(), 0);
+    const destination = setupTransfer([order()], { online: true });
+    destination.context.syncSharedState = async () => { destination.context.S.orders.push(order({ id: 5, mesa: 3 })); return true; };
+    await destination.context.transfer(2);
+    assert.match(destination.messages[0], /ficou ocupada/);
+    assert.equal(destination.saves(), 0);
+    const offline = setupTransfer([order()], { online: true, sync: async () => false });
+    await offline.context.transfer(2);
+    assert.match(offline.messages[0], /conexão/);
+    assert.equal(offline.saves(), 0);
+});
+
+test('transfer does not report success when persistence fails', async () => {
+    const source = order();
+    const env = setupTransfer([source], { saved: false });
+    await env.context.transfer(2);
+    assert.match(env.messages[0], /não confirmada/i);
+    assert.equal(env.context.selectedMesa, 2);
+    assert.equal(source.mesa, 2);
+    assert.equal(env.context.mesaTransferPending, false);
+});
+
+test('table details offer only free destinations for occupied tables', () => {
+    const panel = {};
+    const orders = [order(), order({ id: 2, mesa: 3 })];
+    const context = {
+        S: { orders }, TABLE_COUNT: 4, selectedMesa: 2,
+        $: () => panel,
+        mesaOrders: number => orders.filter(entry => entry.mesa === number && !entry.paid),
+        orderAgeMinutes: () => 0, orderCreatedAt: () => Date.now(), ORDER_DELAY_MINUTES: 60,
+        formatOrderAge: () => '0 min', money: String, esc: String, stLabel: () => ['Aberta'],
+        window: { GabryelleMesa: require('../mesa-conta-compartilhada.js') }
+    };
+    const first = html.indexOf('        function renderMesaDetails(');
+    const last = html.indexOf('        async function transferirMesa(', first);
+    vm.runInNewContext(`${html.slice(first, last)}\nthis.render = renderMesaDetails;`, context);
+    context.render();
+    assert.match(panel.innerHTML, /onclick="transferirMesa\(2\)"/);
+    assert.match(panel.innerHTML, /<option value="1">Mesa 1<\/option>/);
+    assert.match(panel.innerHTML, /<option value="4">Mesa 4<\/option>/);
+    assert.doesNotMatch(panel.innerHTML, /<option value="[23]">/);
+    context.selectedMesa = 4;
+    context.render();
+    assert.doesNotMatch(panel.innerHTML, /transferirMesa/);
+});
+
 test('reducing quantity and removing a line recalculate the bill without changing other orders', async () => {
     const first = order();
     const other = order({ id: 2, total: 55 });

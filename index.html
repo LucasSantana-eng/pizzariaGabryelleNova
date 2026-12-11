@@ -999,6 +999,7 @@
         let tablePreviewWorkerBusy = false;
         let lastTablePreviewWorkerError = '';
         const printedWaiterPreviews = new Map();
+        const pendingTablePreviews = new Map();
         const printAgentPresenceSources = new Map();
         const PRINT_AGENT_PRESENCE_HEARTBEAT_MS = 5000;
         const PRINT_AGENT_PRESENCE_TIMEOUT_MS = 15000;
@@ -1171,9 +1172,6 @@ R$ 130,00
             S.menu.customItems = Array.isArray(S.menu.customItems) ? S.menu.customItems : [];
             normalizeCaixaState();
             sharedStateUpdatedAt = incomingAt || sharedStateUpdatedAt;
-            renderAll(false);
-            updateRolePermissions();
-            if (sharedStateNeedsCleanup) save();
             if (!force) {
                 const newOrders = S.orders.filter(order => !existingOrderIds.has(String(order.id)) &&
                     order.status !== 'CANCELADO' && !Array.isArray(order.tableBatches));
@@ -1199,6 +1197,9 @@ R$ 130,00
                     toast(`${readyItems} produto(s) pronto(s) e removido(s) do KDS.`);
                 }
             }
+            renderAll(false);
+            updateRolePermissions();
+            if (sharedStateNeedsCleanup) save();
             return true;
         }
 
@@ -1327,11 +1328,21 @@ R$ 130,00
                         console.warn('Sincronização em tempo real indisponível; a atualização periódica continuará ativa.');
                     }
                 });
-            if (!sharedStateSyncTimer) sharedStateSyncTimer = setInterval(syncSharedState, 5000);
+            if (!sharedStateSyncTimer) scheduleSharedStateSync();
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'visible') syncSharedState();
             });
             window.addEventListener('focus', syncSharedState);
+        }
+
+        function scheduleSharedStateSync() {
+            sharedStateSyncTimer = setTimeout(async () => {
+                try {
+                    await syncSharedState();
+                } finally {
+                    scheduleSharedStateSync();
+                }
+            }, isPrintAgentConnected() ? 1000 : 5000);
         }
 
         function requestUrgentStateSync() {
@@ -1518,7 +1529,7 @@ R$ 130,00
                 lastTablePreviewWorkerError = '';
                 if (!job) return;
                 const printed = await printThermal('caixa', job.bill.id, job.bill);
-                if (printed && job.bill.waiterPreview) {
+                if (printed) {
                     printedWaiterPreviews.set(job.bill.mesa, window.GabryelleMesa.previewSignature(job.bill));
                 }
                 await callOrderBridge('table_preview_result', { targetId, jobId: job.id, printed });
@@ -1586,6 +1597,29 @@ R$ 130,00
                 toast(`Não foi possível confirmar a pré-conta: ${error.message}`);
             }
             return false;
+        }
+
+        function ensureTablePreviewPrinted(bill) {
+            const signature = window.GabryelleMesa.previewSignature(bill);
+            if (printedWaiterPreviews.get(bill.mesa) === signature) return 'impressa';
+            const pending = pendingTablePreviews.get(bill.mesa);
+            if (pending?.signature === signature) return 'solicitada';
+            const request = { signature };
+            pendingTablePreviews.set(bill.mesa, request);
+            (async () => {
+                try {
+                    const printed = await printTablePreview(bill);
+                    if (printed && pendingTablePreviews.get(bill.mesa) === request) {
+                        printedWaiterPreviews.set(bill.mesa, signature);
+                    }
+                } catch (error) {
+                    console.error('Falha ao imprimir pré-conta:', error);
+                    toast('Não foi possível imprimir a pré-conta. Confira a impressora.');
+                } finally {
+                    if (pendingTablePreviews.get(bill.mesa) === request) pendingTablePreviews.delete(bill.mesa);
+                }
+            })();
+            return 'solicitada';
         }
 
         function initRealtimeOnlineOrders() {
@@ -2324,7 +2358,7 @@ R$ 130,00
         let kdsTableUpdatePending = false;
         let cashMovementSaving = false;
         let deliveryEditDraft = null, deliveryEditPending = false;
-        let mesaItemUpdatePending = false;
+        let mesaItemUpdatePending = false, mesaTransferPending = false;
         let deliveryDispatchPending = false, deliveryDriverUpdatePending = false, orderCancellationPending = false;
 
         const $ = id => document.getElementById(id);
@@ -3457,6 +3491,7 @@ R$ 130,00
         }
         async function createOrder() {
             if (orderCreationPending) return toast('Aguarde a confirmação do lançamento atual.');
+            if (typeof mesaTransferPending !== 'undefined' && mesaTransferPending) return toast('Aguarde a transferência da mesa.');
             if (cashStatusSyncPending || deliveryEditPending) return toast('Aguarde a operação em andamento.');
             if (!cart.length) return toast('Adicione itens ao pedido');
             if (!currentUser) return toast('Faça login antes de lançar um pedido.');
@@ -3467,6 +3502,7 @@ R$ 130,00
                 if (supabaseClient && !sharedStateSaveCount && !await syncSharedState()) {
                     return toast('Não foi possível atualizar o caixa. Tente novamente.');
                 }
+                if (typeof mesaTransferPending !== 'undefined' && mesaTransferPending) return toast('Aguarde a transferência da mesa.');
                 if (cashStatusSyncPending || deliveryEditPending) return toast('Aguarde a operação em andamento.');
                 const type = $('o-type').value;
                 if (type === 'MESA' && supabaseClient && S._tableOrderVersion !== 1) {
@@ -3526,6 +3562,7 @@ R$ 130,00
             if (!printImmediately && !isSharedPrintAgentOnline()) scheduleAutomaticOrderPrint(o);
         }
         function receive(id) {
+            if (typeof mesaTransferPending !== 'undefined' && mesaTransferPending) return toast('Aguarde a transferência da mesa.');
             if (typeof deliveryEditPending !== 'undefined' && deliveryEditPending) return toast('Aguarde a edição do delivery.');
             if (!caixaAberto()) return toast('O caixa está fechado. Abra um novo caixa antes de receber pagamentos.');
             const order = S.orders.find(item => String(item.id) === String(id));
@@ -3602,11 +3639,8 @@ R$ 130,00
             updatePaymentPreview();
             if (mesaNumber !== null) {
                 const bill = createMesaBill(mesaNumber, openOrders);
-                const printedSignature = printedWaiterPreviews.get(mesaNumber);
-                printedWaiterPreviews.delete(mesaNumber);
-                if (!printedSignature || printedSignature !== window.GabryelleMesa.previewSignature(bill)) {
-                    printTablePreview(bill);
-                }
+                const previewStatus = ensureTablePreviewPrinted(bill);
+                $('payment-modal-context').textContent = `${openOrders.length} pedido(s) em aberto • pré-conta ${previewStatus}`;
             }
         }
         function addPaymentLine(method = 'PIX', amount = 0) {
@@ -3749,6 +3783,7 @@ R$ 130,00
         function confirmOrderPayment() { return confirmOrderPaymentAsync(); }
         async function confirmOrderPaymentAsync() {
             if (paymentSaving) return toast('Aguarde a confirmação do pagamento.');
+            if (typeof mesaTransferPending !== 'undefined' && mesaTransferPending) return toast('Aguarde a transferência da mesa.');
             paymentSaving = true;
             try {
             if (typeof cashStatusSyncPending !== 'undefined' && cashStatusSyncPending) return toast('Aguarde a sincronização do caixa.');
@@ -3846,6 +3881,10 @@ R$ 130,00
             const tableNumber = pendingPaymentTarget.mesaNumber;
             renderAll(false);
             if (!await save()) return toast('O pagamento não foi confirmado. Confira a conta antes de continuar.');
+            if (tableNumber !== null) {
+                printedWaiterPreviews.delete(tableNumber);
+                pendingTablePreviews.delete(tableNumber);
+            }
             closePaymentModal();
             const readyItems = orders.filter(order => order.status === 'PRONTO').reduce((count, order) =>
                 count + (order.items || []).reduce((itemCount, item) => itemCount + (Number(item.qty) || 0), 0), 0);
@@ -3857,6 +3896,7 @@ R$ 130,00
         }
         function cancelOrder(id) { return cancelOrderAsync(id); }
         async function cancelOrderAsync(id) {
+            if (typeof mesaTransferPending !== 'undefined' && mesaTransferPending) return toast('Aguarde a transferência da mesa.');
             if (typeof deliveryEditPending !== 'undefined' && deliveryEditPending) return toast('Aguarde a edição do delivery.');
             if (orderCancellationPending || deliveryDispatchPending || cashStatusSyncPending) return toast('Aguarde a conclusão da operação em andamento.');
             if (!currentUser) return toast('Faça login antes de cancelar um pedido.');
@@ -3924,6 +3964,7 @@ R$ 130,00
             }
         }
         async function kdsDone(id, batchIndex = null) {
+            if (typeof mesaTransferPending !== 'undefined' && mesaTransferPending) return toast('Aguarde a transferência da mesa.');
             if (typeof deliveryEditPending !== 'undefined' && deliveryEditPending) return toast('Aguarde a edição do delivery.');
             if (deliveryDispatchPending || deliveryDriverUpdatePending || orderCancellationPending) return toast('Aguarde a conclusão da alteração anterior.');
             const order = S.orders.find(item => String(item.id) === String(id));
@@ -4291,13 +4332,24 @@ R$ 130,00
             if (persist) save();
         }
 
+        const orderSelectedDrivers = new Map();
         function renderOrdersList() {
             $('clear-order-history').classList.toggle('hidden', !canClearOrderHistory());
+            const pendingDeliveryIds = new Set(S.orders.filter(order => order.type === 'DELIVERY' && order.status === 'PENDENTE').map(order => String(order.id)));
+            for (const id of orderSelectedDrivers.keys()) {
+                if (!pendingDeliveryIds.has(id)) orderSelectedDrivers.delete(id);
+            }
             $('orders-list-body').innerHTML = S.orders.slice().reverse().map(o => {
                 const [l, c] = stLabel(o), live = o.status !== 'CANCELADO';
                 const deferred = o.type === 'DELIVERY' || o.serviceType === 'RETIRADA';
                 const canReceive = isOrderOpen(o) && (!deferred || o.status === 'PRONTO');
                 const canCancel = live && (deferred ? o.status === 'PENDENTE' : !o.paid);
+                const driverOptions = o.type === 'DELIVERY' && o.status === 'PENDENTE'
+                    ? (S.deliveryDrivers || []).map(driver => `<option value="${esc(driver.id)}" ${orderSelectedDrivers.get(String(o.id)) === String(driver.id) ? 'selected' : ''}>${esc(driver.name)}</option>`).join('')
+                    : '';
+                const dispatch = o.type === 'DELIVERY' && o.status === 'PENDENTE'
+                    ? `<div class="mt-2 flex flex-wrap items-center gap-2"><label class="sr-only" for="delivery-driver-${o.id}">Entregador do pedido ${o.id}</label><select id="delivery-driver-${o.id}" onchange="orderSelectedDrivers.set('${o.id}', this.value)" class="bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200"><option value="">Selecione o entregador</option>${driverOptions}</select><button type="button" onclick="kdsDone(${o.id})" class="rounded-lg bg-emerald-500 px-3 py-2 text-xs font-bold text-black hover:bg-emerald-600">Pronto / Expedir</button>${driverOptions ? '' : '<span class="text-xs text-amber-400">Cadastre entregadores em Gestão de Equipe.</span>'}</div>`
+                    : '';
                 const items = (o.type === 'MESA' ? window.GabryelleMesa.groupItems(o.items || []) : (o.items || [])).map(item => `
                     <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-1 border-b border-dark-border py-2 last:border-b-0">
                         <div>
@@ -4335,7 +4387,7 @@ R$ 130,00
                         ${canReceive ? `<div class="flex justify-end border-t border-dark-border pt-3"><button type="button" onclick="receive(${o.id})" class="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-bold text-black hover:bg-emerald-600">${o.type === 'MESA' ? 'Fechar conta da mesa' : 'Fechar conta / Receber'}</button></div>` : ''}
                     </div>
                 </td></tr>`;
-                return `<tr class="hover:bg-dark-hover"><td class="p-3 font-bold text-gold-500">#${o.id}</td><td class="p-3 font-medium text-white">${esc(o.type === 'DELIVERY' ? o.cli : where(o))}${o.type !== 'DELIVERY' && o.cli ? `<div class="text-[10px] text-gray-300">${esc(o.cli)}</div>` : ''}<div class="text-[10px] text-gray-500">${esc(o.by || '')}</div></td><td class="p-3 text-gray-400">${esc(o.bairro || '-')}</td><td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-${c}-500/10 text-${c}-400">${l}</span>${o.paid ? `<div class="text-[10px] text-gray-500 mt-1">${esc(o.pay)}</div>` : ''}</td><td class="p-3 font-bold text-white">${money(o.total)}</td><td class="p-3 text-right whitespace-nowrap"><div class="inline-flex items-center gap-1"><button onclick="toggleOrderDetails(${o.id})" aria-label="${expandedOrderId === o.id ? 'Ocultar' : 'Ver'} pedido ${o.id}" title="${expandedOrderId === o.id ? 'Ocultar pedido' : 'Ver pedido'}" class="bg-dark-bg border border-dark-border text-xs p-1.5 rounded hover:border-gold-500"><i data-lucide="${expandedOrderId === o.id ? 'chevron-up' : 'list'}" class="w-4 h-4"></i></button><button onclick="printThermal('kitchen',${o.id})" aria-label="Reimprimir comanda da cozinha do pedido ${o.id}" title="Reimprimir cozinha" class="bg-dark-bg border border-dark-border text-xs p-1.5 rounded hover:border-gold-500"><i data-lucide="chef-hat" class="w-4 h-4"></i></button><button onclick="printThermal('caixa',${o.id})" aria-label="Reimprimir comanda geral do pedido ${o.id}" title="Reimprimir comanda geral" class="bg-dark-bg border border-dark-border text-xs p-1.5 rounded hover:border-gold-500"><i data-lucide="printer" class="w-4 h-4"></i></button>${canReceive ? `<button onclick="receive(${o.id})" class="bg-gold-500 text-black text-xs font-bold px-2 py-1 rounded">${o.type === 'MESA' ? 'Fechar conta' : 'Receber'}</button>` : ''}${canCancel ? `<button onclick="cancelOrder(${o.id})" aria-label="Cancelar pedido ${o.id}" title="Cancelar pedido" class="rounded border border-red-500/40 px-2 py-1 text-red-400 text-xs hover:bg-red-500/10">Cancelar</button>` : ''}</div></td></tr>${expandedOrderId === o.id ? details : ''}`;
+                return `<tr class="hover:bg-dark-hover"><td class="p-3 font-bold text-gold-500">#${o.id}</td><td class="p-3 font-medium text-white">${esc(o.type === 'DELIVERY' ? o.cli : where(o))}${o.type !== 'DELIVERY' && o.cli ? `<div class="text-[10px] text-gray-300">${esc(o.cli)}</div>` : ''}<div class="text-[10px] text-gray-500">${esc(o.by || '')}</div>${dispatch}</td><td class="p-3 text-gray-400">${esc(o.bairro || '-')}</td><td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-${c}-500/10 text-${c}-400">${l}</span>${o.paid ? `<div class="text-[10px] text-gray-500 mt-1">${esc(o.pay)}</div>` : ''}</td><td class="p-3 font-bold text-white">${money(o.total)}</td><td class="p-3 text-right whitespace-nowrap"><div class="inline-flex items-center gap-1"><button onclick="toggleOrderDetails(${o.id})" aria-label="${expandedOrderId === o.id ? 'Ocultar' : 'Ver'} pedido ${o.id}" title="${expandedOrderId === o.id ? 'Ocultar pedido' : 'Ver pedido'}" class="bg-dark-bg border border-dark-border text-xs p-1.5 rounded hover:border-gold-500"><i data-lucide="${expandedOrderId === o.id ? 'chevron-up' : 'list'}" class="w-4 h-4"></i></button><button onclick="printThermal('kitchen',${o.id})" aria-label="Reimprimir comanda da cozinha do pedido ${o.id}" title="Reimprimir cozinha" class="bg-dark-bg border border-dark-border text-xs p-1.5 rounded hover:border-gold-500"><i data-lucide="chef-hat" class="w-4 h-4"></i></button><button onclick="printThermal('caixa',${o.id})" aria-label="Reimprimir comanda geral do pedido ${o.id}" title="Reimprimir comanda geral" class="bg-dark-bg border border-dark-border text-xs p-1.5 rounded hover:border-gold-500"><i data-lucide="printer" class="w-4 h-4"></i></button>${canReceive ? `<button onclick="receive(${o.id})" class="bg-gold-500 text-black text-xs font-bold px-2 py-1 rounded">${o.type === 'MESA' ? 'Fechar conta' : 'Receber'}</button>` : ''}${canCancel ? `<button onclick="cancelOrder(${o.id})" aria-label="Cancelar pedido ${o.id}" title="Cancelar pedido" class="rounded border border-red-500/40 px-2 py-1 text-red-400 text-xs hover:bg-red-500/10">Cancelar</button>` : ''}</div></td></tr>${expandedOrderId === o.id ? details : ''}`;
             }).join('') || '<tr><td colspan="6" class="p-6 text-center text-gray-500">Nenhum pedido ainda</td></tr>';
             lucide.createIcons();
         }
@@ -4385,15 +4437,8 @@ R$ 130,00
             expandedOrderId = expandedOrderId === id ? null : id;
             renderOrdersList();
         }
-        const kdsSelectedDrivers = new Map();
         function renderKDS() {
             const pendingOrders = S.orders.filter(o => o.status === 'PENDENTE');
-            document.querySelectorAll('[data-delivery-driver]').forEach(select =>
-                kdsSelectedDrivers.set(select.dataset.deliveryDriver, select.value));
-            const pendingDeliveryIds = new Set(pendingOrders.filter(order => order.type === 'DELIVERY').map(order => String(order.id)));
-            for (const id of kdsSelectedDrivers.keys()) {
-                if (!pendingDeliveryIds.has(id)) kdsSelectedDrivers.delete(id);
-            }
             const filter = $('kds-filter').value;
             const p = pendingOrders.filter(order =>
                 filter === 'TODOS' || printOrderType(order) === filter
@@ -4407,8 +4452,7 @@ R$ 130,00
             });
             $('kds-count').textContent = p.length + (p.length === 1 ? ' Pedido Pendente' : ' Pedidos Pendentes');
             $('kds-cards-container').innerHTML = p.map(o => { const min = orderAgeMinutes(o);
-                const driverOptions = (S.deliveryDrivers || []).map(driver => `<option value="${esc(driver.id)}" ${kdsSelectedDrivers.get(String(o.id)) === String(driver.id) ? 'selected' : ''}>${esc(driver.name)}</option>`).join('');
-                return `<div class="bg-dark-card rounded-xl border border-gold-500/40 p-4 space-y-3"><div class="flex justify-between items-center border-b border-dark-border pb-2"><span class="text-lg font-bold text-white">${where(o)} <span class="text-xs text-gray-500">#${o.id}</span></span><span class="text-xs ${min > ORDER_DELAY_MINUTES ? 'bg-red-500/20 text-red-400' : 'bg-gold-500/20 text-gold-400'} px-2 py-0.5 rounded font-mono font-bold">${formatOrderAge(min)}</span></div><div class="text-xs text-gray-300 space-y-2">${o.items.map(x => `<div><div class="font-bold text-gold-400">${x.qty}x ${esc(x.name)}</div>${x.det.map(d => `<div class="pl-2 border-l-2 border-dark-border text-gray-400">${esc(d)}</div>`).join('')}${x.obs ? `<div class="pl-2 text-amber-400">OBS: ${esc(x.obs)}</div>` : ''}</div>`).join('')}</div>${o.type === 'DELIVERY' ? `<label class="block text-xs text-gray-300">Entregador<select id="delivery-driver-${o.id}" data-delivery-driver="${o.id}" class="mt-1 w-full bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200"><option value="">Selecione o entregador</option>${driverOptions}</select></label>${driverOptions ? '' : '<p class="text-xs text-amber-400">Cadastre entregadores em Gestão de Equipe.</p>'}${o.paid ? '<p class="text-xs text-emerald-400">Pedido pago • aguardando expedição</p>' : ''}` : ''}<button onclick="kdsDone(${o.id}${o.batchIndex === undefined ? '' : `,${o.batchIndex}`})" class="w-full bg-emerald-500 hover:bg-emerald-600 text-black font-bold py-2 rounded text-xs transition">PRONTO / EXPEDIR</button></div>`; }).join('') || '<p class="text-xs text-gray-500">Nenhum pedido pendente.</p>';
+                return `<div class="bg-dark-card rounded-xl border border-gold-500/40 p-4 space-y-3"><div class="flex justify-between items-center border-b border-dark-border pb-2"><span class="text-lg font-bold text-white">${where(o)} <span class="text-xs text-gray-500">#${o.id}</span></span><span class="text-xs ${min > ORDER_DELAY_MINUTES ? 'bg-red-500/20 text-red-400' : 'bg-gold-500/20 text-gold-400'} px-2 py-0.5 rounded font-mono font-bold">${formatOrderAge(min)}</span></div><div class="text-xs text-gray-300 space-y-2">${o.items.map(x => `<div><div class="font-bold text-gold-400">${x.qty}x ${esc(x.name)}</div>${x.det.map(d => `<div class="pl-2 border-l-2 border-dark-border text-gray-400">${esc(d)}</div>`).join('')}${x.obs ? `<div class="pl-2 text-amber-400">OBS: ${esc(x.obs)}</div>` : ''}</div>`).join('')}</div>${o.type === 'DELIVERY' ? `${o.paid ? '<p class="text-xs text-emerald-400">Pedido pago • aguardando expedição</p>' : ''}<button onclick="switchTab('pedidos')" class="w-full bg-gold-500 hover:bg-gold-600 text-black font-bold py-2 rounded text-xs transition">EXPEDIR NA GESTÃO DE PEDIDOS</button>` : `<button onclick="kdsDone(${o.id}${o.batchIndex === undefined ? '' : `,${o.batchIndex}`})" class="w-full bg-emerald-500 hover:bg-emerald-600 text-black font-bold py-2 rounded text-xs transition">PRONTO / EXPEDIR</button>`}</div>`; }).join('') || '<p class="text-xs text-gray-500">Nenhum pedido pendente.</p>';
         }
 
         // ---------- Mesas ----------
@@ -4484,6 +4528,8 @@ R$ 130,00
 
             const orders = mesaOrders(selectedMesa);
             const total = orders.reduce((sum, o) => sum + o.total, 0);
+            const freeTables = Array.from({ length: TABLE_COUNT }, (_, index) => index + 1)
+                .filter(number => number !== selectedMesa && !mesaOrders(number).length);
             const items = orders.map(o => {
                 const ageMinutes = orderAgeMinutes(o);
                 const delayed = ageMinutes > ORDER_DELAY_MINUTES;
@@ -4502,10 +4548,47 @@ R$ 130,00
 
             panel.innerHTML = `<div class="flex items-center justify-between"><h3 class="font-bold text-sm text-gold-500">MESA ${String(selectedMesa).padStart(2, '0')}</h3><span class="text-[10px] ${orders.length ? 'text-gold-400' : 'text-emerald-400'}">${orders.length ? 'EM ABERTO' : 'LIVRE'}</span></div>
                 ${orders.length ? `<div class="mesa-orders-list max-h-[55vh] overflow-y-auto pr-1 space-y-3">${items}</div><div class="border-t border-dark-border pt-3 flex justify-between font-bold text-white"><span>TOTAL DA CONTA</span><span class="text-gold-400">${money(total)}</span></div>
-                <button onclick="fecharMesa(${selectedMesa})" class="w-full bg-emerald-500 hover:bg-emerald-600 text-black text-xs font-bold py-2.5 rounded-lg transition">FECHAR MESA / RECEBER CONTA</button>` : '<p class="text-xs text-gray-400">Esta mesa não possui pedidos em aberto.</p>'}
+                <button onclick="fecharMesa(${selectedMesa})" class="w-full bg-emerald-500 hover:bg-emerald-600 text-black text-xs font-bold py-2.5 rounded-lg transition">FECHAR MESA / RECEBER CONTA</button>
+                <div class="space-y-2 border-t border-dark-border pt-3"><label for="mesa-transfer-destination" class="block text-xs text-gray-300">Transferir conta para uma mesa livre</label><div class="flex gap-2"><select id="mesa-transfer-destination" class="min-w-0 flex-1 bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200"><option value="">Selecione a mesa</option>${freeTables.map(number => `<option value="${number}">Mesa ${number}</option>`).join('')}</select><button type="button" onclick="transferirMesa(${selectedMesa})" ${freeTables.length ? '' : 'disabled'} class="bg-dark-bg border border-gold-500 text-gold-400 text-xs font-semibold px-3 py-2 rounded-lg disabled:opacity-50">Transferir</button></div>${freeTables.length ? '' : '<p class="text-xs text-gray-400">Não há mesas livres.</p>'}</div>` : '<p class="text-xs text-gray-400">Esta mesa não possui pedidos em aberto.</p>'}
                 <button onclick="adicionarItensMesa(${selectedMesa})" class="mesa-details-add-order w-full bg-dark-bg border border-dark-border hover:border-gold-500 text-gray-200 text-xs font-semibold py-2.5 rounded-lg transition">ADICIONAR ITENS À MESA</button>`;
         }
+        async function transferirMesa(origem) {
+            if (mesaTransferPending || mesaItemUpdatePending || paymentSaving || kdsTableUpdatePending || orderCancellationPending || orderCreationPending) return toast('Aguarde a conclusão da alteração anterior.');
+            if (!currentUser) return toast('Faça login antes de transferir a mesa.');
+            const value = $('mesa-transfer-destination')?.value || '';
+            const destino = Number(value);
+            if (!/^\d+$/.test(value) || !Number.isInteger(destino) || destino < 1 || destino > TABLE_COUNT || destino === origem) {
+                return toast('Selecione uma mesa de destino válida.');
+            }
+            if (selectedMesa !== origem) return toast('Selecione novamente a mesa de origem.');
+            const orders = mesaOrders(origem);
+            if (!orders.length) return toast('Esta mesa não possui pedidos em aberto.');
+            if (mesaOrders(destino).length) return toast('A mesa de destino está ocupada. Selecione uma mesa livre.');
+            if (pendingPaymentTarget?.mesaNumber === origem || pendingPaymentTarget?.mesaNumber === destino) return toast('Feche a tela de pagamento antes de transferir a mesa.');
+            if (!confirm(`Transferir toda a conta da mesa ${origem} para a mesa ${destino}?\n\nAvise a cozinha e a equipe: comandas já impressas continuarão com o número anterior.`)) return;
+            const snapshot = JSON.stringify(orders);
+            mesaTransferPending = true;
+            try {
+                if (supabaseClient && !await syncSharedState()) return toast('Não foi possível atualizar as mesas. Verifique a conexão e tente novamente.');
+                const currentOrders = mesaOrders(origem);
+                if (JSON.stringify(currentOrders) !== snapshot) return toast('A conta da mesa de origem foi alterada em outro dispositivo. Confira e tente novamente.');
+                if (mesaOrders(destino).length) return toast('A mesa de destino ficou ocupada. Selecione outra mesa livre.');
+                currentOrders.forEach(order => { order.mesa = destino; });
+                const saved = await save();
+                if (!saved) {
+                    if (!supabaseClient) currentOrders.forEach(order => { order.mesa = origem; });
+                    renderAll(false);
+                    return toast('Transferência não confirmada. Confira as duas mesas antes de tentar novamente.');
+                }
+                selectedMesa = destino;
+                renderAll(false);
+                toast(`Conta transferida da mesa ${origem} para a mesa ${destino}${supabaseClient ? '' : ' neste dispositivo'}. Avise a cozinha e a equipe.`);
+            } finally {
+                mesaTransferPending = false;
+            }
+        }
         async function removerItemMesa(id, index, removerTudo) {
+            if (typeof mesaTransferPending !== 'undefined' && mesaTransferPending) return toast('Aguarde a transferência da mesa.');
             if (mesaItemUpdatePending) return toast('Aguarde a conclusão da alteração anterior.');
             if (!currentUser) return toast('Faça login antes de alterar um pedido.');
             const order = S.orders.find(item => String(item.id) === String(id));
@@ -4569,9 +4652,11 @@ R$ 130,00
             switchTab('novo-pedido');
         }
         async function fecharMesa(n) {
+            if (typeof mesaTransferPending !== 'undefined' && mesaTransferPending) return toast('Aguarde a transferência da mesa.');
             if (supabaseClient && !await syncSharedState()) {
                 return toast('Não foi possível atualizar a mesa. Confira a conexão e tente novamente.');
             }
+            if (typeof mesaTransferPending !== 'undefined' && mesaTransferPending) return toast('Aguarde a transferência da mesa.');
             if (!caixaAberto()) return toast('O caixa está fechado. Abra um novo caixa antes de receber pagamentos.');
             const orders = mesaOrders(n);
             if (!orders.length) return toast('Esta mesa não possui pedidos em aberto');
@@ -5241,7 +5326,8 @@ R$ 130,00
                     if (categories.length) return categories.every(category => beverageCategories.includes(normalizeCategory(category)));
                     return /^(refrigerante|suco|jarra (?:de )?suco|agua|cerveja)\b/.test(name);
                 };
-                const itemMarkup = items.map((item, index) => {
+                const receiptItems = o.type === 'MESA' ? window.GabryelleMesa.groupItems(items) : items;
+                const itemMarkup = receiptItems.map((item, index) => {
                     const quantity = Number(item.qty) || 0;
                     const price = Number(item.price) || 0;
                     const itemName = `${qzSettings.options.showItemNumber && o.type !== 'MESA' ? `${index + 1}. ` : ''}${quantity}x ${esc(item.name || '')}`;
