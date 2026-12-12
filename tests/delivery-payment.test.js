@@ -141,6 +141,7 @@ test('creating a delivery stores split payment only as an unconfirmed forecast',
         ['o-end', { value: 'Rua 1' }],
         ['o-busca', { value: '' }],
         ['o-bairro', { value: 'Centro' }],
+        ['o-taxa', { value: '5' }],
         ['o-change-for', { value: '' }],
         ['o-change-needed', { checked: false }],
         ['o-conf', { checked: false }],
@@ -156,7 +157,12 @@ test('creating a delivery stores split payment only as an unconfirmed forecast',
         scheduleAutomaticOrderPrint() {}, notifyCommittedOrder() {},
         cart: [{ name: 'Pizza', qty: 1, price: 30 }], currentUser: { id: 1, name: 'Caixa' },
         S: { menu: { svc: 10 } }, $: id => elements.get(id), cartTaxa: () => 5, cartSub: () => 30, cartSvc: () => 0,
-        deliveryAreaForName: name => name === 'Centro' ? { name, fee: 5 } : undefined,
+        parseDeliveryFee: value => {
+            const raw = String(value ?? '').trim();
+            if (!/^\d+(?:\.\d{1,2})?$/.test(raw)) return null;
+            const fee = Number(raw);
+            return Number.isFinite(fee) && fee >= 0 && fee <= 1000 ? fee : null;
+        },
         formatBrazilPhone: value => value, caixaAberto: () => false, cliLoaded: false,
         PAYS: ['Dinheiro', 'PIX', 'Cartão de Crédito', 'Cartão de Débito'],
         readOrderPaymentPlan: () => [

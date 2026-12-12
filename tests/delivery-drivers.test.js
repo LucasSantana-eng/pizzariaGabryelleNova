@@ -319,7 +319,7 @@ test('driver records can be added, renamed and removed without changing past del
     assert.equal(messages.length, 3);
 });
 
-test('selecting a delivery customer uses the current administrator-defined neighborhood fee', () => {
+test('selecting a delivery customer keeps the neighborhood and requires a manually entered fee', () => {
     const elements = {};
     const context = {
         S: {
@@ -327,7 +327,6 @@ test('selecting a delivery customer uses the current administrator-defined neigh
             deliveryAreas: [{ name: 'Centro', fee: 6 }]
         },
         $: id => elements[id] || (elements[id] = { value: '', classList: { add() {}, remove() {} } }),
-        deliveryAreaForName: name => context.S.deliveryAreas.find(area => area.name === name),
         formatBrazilPhone: value => value,
         esc: value => value,
         renderCart() {},
@@ -338,10 +337,13 @@ test('selecting a delivery customer uses the current administrator-defined neigh
     selectCustomer(1);
     context.$('o-type').value = 'DELIVERY';
     assert.equal(elements['o-bairro'].value, 'Centro');
-    assert.equal(calculateFee(), 6);
+    assert.equal(context.$('o-taxa').value, '');
+    assert.equal(calculateFee(), 0);
+    context.$('o-taxa').value = '8.50';
+    assert.equal(calculateFee(), 8.5);
     context.S.deliveryAreas[0].fee = 7;
     selectCustomer(1);
-    assert.equal(calculateFee(), 7);
+    assert.equal(calculateFee(), 8.5);
 });
 
 test('only managers can add delivery areas and duplicate neighborhood names are rejected', async () => {
@@ -367,6 +369,7 @@ test('only managers can add delivery areas and duplicate neighborhood names are 
     await updateArea('adicionar');
     assert.deepEqual(JSON.parse(JSON.stringify(context.S.deliveryAreas)), [{ name: 'Centro', fee: 6.5 }]);
     fields['delivery-area-name'].value = 'CÉNTRO';
+    fields['delivery-area-fee'].value = '6.50';
     await updateArea('adicionar');
     assert.equal(context.S.deliveryAreas.length, 1);
     assert.match(messages[1], /Já existe um bairro/);

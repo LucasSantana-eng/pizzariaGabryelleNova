@@ -19,7 +19,7 @@ function setup(role = 'CAIXA') {
         'delivery-edit-bairro': 'Centro', 'delivery-edit-change': '50',
         'delivery-edit-fulfillment': 'DELIVERY'
     })) elements[id] = { value };
-    elements['delivery-edit-taxa'] = { textContent: '' };
+    elements['delivery-edit-taxa'] = { value: '7', disabled: false };
     elements['delivery-edit-bairro'].innerHTML = '';
     elements['delivery-edit-address-fields'] = { classList: { toggle() {} } };
     elements['delivery-edit-fulfillment-note'] = { classList: { toggle() {} } };
@@ -36,8 +36,12 @@ function setup(role = 'CAIXA') {
         isAdmin: () => context.currentUser.role === 'ADMIN',
         caixaAberto: () => context.S.caixa?.status === 'ABERTO',
         PAYS: ['Dinheiro', 'PIX', 'Cartão de Crédito', 'Cartão de Débito'],
-        deliveryAreaForName: name => context.S.deliveryAreas.find(area => area.name === name),
-        populateDeliveryAreaSelect: (select, selectedName) => { select.value = selectedName; },
+        parseDeliveryFee: value => {
+            const raw = String(value ?? '').trim();
+            if (!/^\d+(?:\.\d{1,2})?$/.test(raw)) return null;
+            const fee = Number(raw);
+            return Number.isFinite(fee) && fee >= 0 && fee <= 1000 ? fee : null;
+        },
         money: String, prompt: () => '2',
         supabaseClient: null, syncSharedState: async () => true,
         formatBrazilPhone: value => value, $: id => elements[id],
@@ -241,7 +245,7 @@ test('paid delivery changes register an actual receipt or refund in the open cas
         env.order.status = 'PRONTO';
         env.order.paid = true;
         env.order.deliveryDriver = { id: 'a', name: 'Ana' };
-        env.context.S.deliveryAreas[0].fee = 6;
+        env.elements['delivery-edit-taxa'].value = '6';
         env.elements['delivery-edit-change'].value = '';
         env.context.deliveryEditDraft.items[0].price = price;
         env.context.deliveryEditDraft.snapshot = JSON.stringify(env.order);
@@ -277,7 +281,7 @@ test('paid delivery with a prior closed sale posts only the difference to the ne
     const env = setup('ADMIN');
     env.order.status = 'PRONTO';
     env.order.paid = true;
-    env.context.S.deliveryAreas[0].fee = 6;
+    env.elements['delivery-edit-taxa'].value = '6';
     env.elements['delivery-edit-change'].value = '';
     env.context.deliveryEditDraft.snapshot = JSON.stringify(env.order);
     const old = { id: 1, status: 'FECHADO', movs: [{ type: 'Venda', orderId: 1, pay: 'PIX', v: 36 }], summary: { sales: 36 } };

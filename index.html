@@ -407,7 +407,7 @@
                     <div id="delivery-drivers-list" class="space-y-2"></div>
                 </div>
                 <div class="bg-dark-card rounded-xl border border-dark-border p-4 space-y-3">
-                    <div><h3 class="font-bold text-sm text-white">Taxas de entrega por bairro</h3><p class="text-xs text-gray-400 mt-1">Defina o valor cobrado para cada bairro. Administradores e gerentes podem cadastrar, editar ou remover as taxas.</p></div>
+                    <div><h3 class="font-bold text-sm text-white">Taxas de entrega por bairro</h3><p class="text-xs text-gray-400 mt-1">Cadastre os valores por bairro. No PDV, a taxa é informada manualmente em cada pedido.</p></div>
                     <div class="flex flex-wrap gap-2">
                         <input id="delivery-area-name" type="text" maxlength="80" aria-label="Bairro de entrega" placeholder="Nome do bairro" class="flex-1 min-w-40 bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200">
                         <input id="delivery-area-fee" type="number" min="0" max="1000" step="0.01" inputmode="decimal" aria-label="Taxa de entrega" placeholder="Taxa (R$)" class="w-32 bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200">
@@ -433,8 +433,10 @@
                             <input id="o-tel" type="tel" inputmode="tel" autocomplete="tel" maxlength="14" placeholder="(77)99999-9999" class="w-full bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200 focus:outline-none focus:border-gold-500">
                             <input id="o-end" placeholder="Endereço completo + referência" class="w-full bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200 focus:outline-none focus:border-gold-500">
                             <div class="grid grid-cols-2 gap-2">
-                                <select id="o-bairro" onchange="renderCart()" aria-label="Bairro de entrega" class="w-full bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200 focus:outline-none focus:border-gold-500"></select>
-                                <div class="rounded-lg border border-dark-border bg-dark-bg p-2 text-xs text-gray-300"><span>Taxa de entrega: </span><strong id="o-delivery-fee" class="text-gold-400">Selecione o bairro</strong></div>
+                                <input id="o-bairro" maxlength="80" aria-label="Bairro de entrega" placeholder="Bairro" class="w-full bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200 focus:outline-none focus:border-gold-500">
+                                <label class="text-xs text-gray-300">Taxa de entrega (R$)
+                                    <input id="o-taxa" type="number" min="0" max="1000" step="0.01" inputmode="decimal" oninput="renderCart()" aria-label="Taxa de entrega" placeholder="0,00" class="mt-1 w-full bg-dark-bg border border-dark-border rounded-lg p-2 text-xs text-gray-200 focus:outline-none focus:border-gold-500">
+                                </label>
                             </div>
                         </div>
                         <div id="o-counter-box" class="hidden">
@@ -860,10 +862,8 @@
                     <label class="text-gray-400">Telefone<input id="delivery-edit-tel" class="mt-1 w-full bg-dark-bg border border-dark-border rounded p-2 text-white"></label>
                     <div id="delivery-edit-address-fields" class="col-span-2 grid grid-cols-2 gap-2">
                         <label class="text-gray-400">Endereço<input id="delivery-edit-end" class="mt-1 w-full bg-dark-bg border border-dark-border rounded p-2 text-white"></label>
-                        <label class="text-gray-400">Bairro
-                            <select id="delivery-edit-bairro" onchange="updateDeliveryEditFeePreview()" class="mt-1 w-full bg-dark-bg border border-dark-border rounded p-2 text-white"></select>
-                        </label>
-                        <label class="text-gray-400">Taxa de entrega<span id="delivery-edit-taxa" class="mt-1 block rounded bg-dark-bg border border-dark-border p-2 text-white">R$ 0,00</span></label>
+                        <label class="text-gray-400">Bairro<input id="delivery-edit-bairro" maxlength="80" class="mt-1 w-full bg-dark-bg border border-dark-border rounded p-2 text-white"></label>
+                        <label class="text-gray-400">Taxa de entrega (R$)<input id="delivery-edit-taxa" type="number" min="0" max="1000" step="0.01" inputmode="decimal" class="mt-1 w-full bg-dark-bg border border-dark-border rounded p-2 text-white"></label>
                     </div>
                     <label class="text-gray-400">Troco para (vazio = sem troco)<input id="delivery-edit-change" type="number" min="0" step="0.01" class="mt-1 w-full bg-dark-bg border border-dark-border rounded p-2 text-white"></label>
                 </div>
@@ -2236,22 +2236,6 @@ R$ 130,00
             }
         }
         const deliveryAreaKey = value => String(value || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
-        function deliveryAreaForName(name) {
-            const key = deliveryAreaKey(name);
-            return (S.deliveryAreas || []).find(area => deliveryAreaKey(area.name) === key);
-        }
-        function populateDeliveryAreaSelect(select, selectedName, keepUnknown = false) {
-            const selectedArea = deliveryAreaForName(selectedName);
-            const options = (S.deliveryAreas || []).map(area =>
-                `<option value="${esc(area.name)}" ${selectedArea === area ? 'selected' : ''}>${esc(area.name)}</option>`
-            );
-            if (keepUnknown && selectedName && !selectedArea) {
-                options.push(`<option value="${esc(selectedName)}" selected>${esc(selectedName)} (taxa não cadastrada)</option>`);
-            }
-            select.innerHTML = `<option value="">${options.length ? 'Selecione o bairro' : 'Cadastre bairros na Gestão de Equipe'}</option>${options.join('')}`;
-            if (selectedArea) select.value = selectedArea.name;
-            else if (!keepUnknown || !selectedName) select.value = '';
-        }
         function renderDeliveryAreas() {
             const list = $('delivery-areas-list');
             if (list) {
@@ -2259,8 +2243,6 @@ R$ 130,00
                     `<div class="flex items-center justify-between gap-2 rounded-lg border border-dark-border bg-dark-bg p-2 text-xs"><span class="text-gray-200">${esc(area.name)} <strong class="text-gold-400">${money(area.fee)}</strong></span><div class="flex gap-3"><button type="button" onclick="atualizarBairroEntrega('editar', ${index})" class="text-gold-400">Editar</button><button type="button" onclick="atualizarBairroEntrega('remover', ${index})" class="text-red-400">Remover</button></div></div>`
                 ).join('') || '<p class="text-xs text-gray-500">Nenhum bairro cadastrado.</p>';
             }
-            const orderSelect = $('o-bairro');
-            if (orderSelect) populateDeliveryAreaSelect(orderSelect, orderSelect.value);
         }
         function adicionarBairroEntrega() { return atualizarBairroEntrega('adicionar'); }
         async function atualizarBairroEntrega(action, index) {
@@ -3481,8 +3463,14 @@ R$ 130,00
         function obsItem(i) { const o = prompt('Observação do item (ex: arroz, sem gelo):', cart[i].obs); if (o !== null) { cart[i].obs = o.trim(); renderCart(); } }
         function cartTaxa() {
             if ($('o-type').value !== 'DELIVERY') return 0;
-            const area = deliveryAreaForName($('o-bairro').value);
-            return area && Number.isFinite(Number(area.fee)) ? Number(area.fee) : 0;
+            const fee = parseDeliveryFee($('o-taxa').value);
+            return fee === null ? 0 : fee;
+        }
+        function parseDeliveryFee(value) {
+            const raw = String(value ?? '').trim();
+            if (!/^\d+(?:\.\d{1,2})?$/.test(raw)) return null;
+            const fee = Number(raw);
+            return Number.isFinite(fee) && fee >= 0 && fee <= 1000 ? fee : null;
         }
         function cartSub() { return cart.reduce((a, x) => a + x.qty * x.price, 0); }
         function cartSvc() { return $('o-type').value === 'MESA' && $('o-svc').checked ? +(cartSub() * S.menu.svc / 100).toFixed(2) : 0; }
@@ -3498,10 +3486,6 @@ R$ 130,00
             $('cart-list').innerHTML = cart.map((x, i) => `<div class="bg-dark-bg border border-dark-border rounded-lg p-2 text-xs"><div class="flex justify-between gap-2"><span class="font-semibold text-white">${x.qty}x ${esc(x.name)}</span><span class="text-gold-400 whitespace-nowrap">${money(x.qty * x.price)}</span></div>${x.det.map(d => `<div class="text-gray-400 pl-2">- ${esc(d)}</div>`).join('')}${x.obs ? `<div class="text-amber-400 pl-2">Obs: ${esc(x.obs)}</div>` : ''}<div class="flex gap-4 mt-1 text-gray-400"><button onclick="qty(${i},-1)">−</button><button onclick="qty(${i},1)">+</button><button onclick="obsItem(${i})" class="hover:text-gold-500">obs</button><button onclick="cart.splice(${i},1);renderCart()" class="text-red-400 ml-auto">remover</button></div></div>`).join('') || '<p class="text-xs text-gray-500 text-center py-4">Nenhum item adicionado</p>';
             const svc = cartSvc();
             $('cart-svc-row').classList.toggle('hidden', !mesa); $('svc-pct').textContent = S.menu.svc; $('cart-svc').textContent = money(svc);
-            const deliveryFeeLabel = $('o-delivery-fee');
-            if (deliveryFeeLabel) deliveryFeeLabel.textContent = $('o-type').value === 'DELIVERY'
-                ? (deliveryAreaForName($('o-bairro').value) ? money(cartTaxa()) : 'Selecione um bairro cadastrado')
-                : '—';
             $('cart-total').textContent = money(cartSub() + cartTaxa() + svc);
             updateOrderChangePreview();
         }
@@ -3600,6 +3584,9 @@ R$ 130,00
                 if (typeof mesaTransferPending !== 'undefined' && mesaTransferPending) return toast('Aguarde a transferência da mesa.');
                 if (cashStatusSyncPending || deliveryEditPending) return toast('Aguarde a operação em andamento.');
                 const type = $('o-type').value;
+                if (type === 'DELIVERY' && parseDeliveryFee($('o-taxa').value) === null) {
+                    return toast('Informe uma taxa de entrega válida, entre R$ 0,00 e R$ 1.000,00, com até duas casas decimais.');
+                }
                 if (type === 'MESA' && supabaseClient && S._tableOrderVersion !== 1) {
                     return toast('Atualize o banco com o SQL de comandas antes de lançar itens na mesa.');
                 }
@@ -3631,11 +3618,11 @@ R$ 130,00
                     o.cashChangeFor = Math.round(amount * 100) / 100;
                 }
                 if (type === 'DELIVERY' && (!o.cli || !o.end)) return toast('Delivery: informe nome e endereço');
-                if (type === 'DELIVERY' && !deliveryAreaForName(o.bairro)) return toast('Selecione um bairro com taxa de entrega cadastrada.');
+                if (type === 'DELIVERY' && !o.bairro) return toast('Informe o bairro de entrega.');
                 if (type === 'DELIVERY' && cliLoaded && !$('o-conf').checked) return toast('Confirme o endereço com o cliente');
                 if (!finalize(o, payment)) return;
                 if (deferredPayment && !$('o-payment-plan').classList.contains('hidden')) toggleOrderPaymentPlan(false);
-                cart = []; ['o-cli', 'o-counter-cli', 'o-tel', 'o-end', 'o-busca', 'o-change-for'].forEach(id => $(id).value = ''); $('o-bairro').value = ''; $('o-pay').value = 'Pagar depois'; $('o-change-needed').checked = false; cliLoaded = false; $('o-conf').checked = false; $('o-conf-box').classList.add('hidden'); $('o-busca-res').classList.add('hidden'); renderCart();
+                cart = []; ['o-cli', 'o-counter-cli', 'o-tel', 'o-end', 'o-busca', 'o-change-for', 'o-bairro', 'o-taxa'].forEach(id => $(id).value = ''); $('o-pay').value = 'Pagar depois'; $('o-change-needed').checked = false; cliLoaded = false; $('o-conf').checked = false; $('o-conf-box').classList.add('hidden'); $('o-busca-res').classList.add('hidden'); renderCart();
                 if (type === 'MESA') {
                     selectedMesa = o.mesa;
                     switchTab('mesas');
@@ -4136,9 +4123,9 @@ R$ 130,00
             const pickup = $('delivery-edit-fulfillment').value === 'RETIRADA';
             const previousPickup = deliveryEditDraft.pickupMode;
             if (pickup && !previousPickup) {
-                deliveryEditDraft.deliveryAreaValue = $('delivery-edit-bairro').value;
+                deliveryEditDraft.deliveryFeeValue = $('delivery-edit-taxa').value;
             } else if (!pickup && previousPickup) {
-                $('delivery-edit-bairro').value = deliveryEditDraft.deliveryAreaValue || '';
+                $('delivery-edit-taxa').value = deliveryEditDraft.deliveryFeeValue || '';
             }
             deliveryEditDraft.pickupMode = pickup;
             $('delivery-edit-address-fields').classList.toggle('hidden', pickup);
@@ -4149,8 +4136,8 @@ R$ 130,00
             const fee = $('delivery-edit-taxa');
             if (!fee) return;
             const pickup = $('delivery-edit-fulfillment').value === 'RETIRADA';
-            const area = deliveryAreaForName($('delivery-edit-bairro').value);
-            fee.textContent = pickup ? money(0) : area ? money(area.fee) : 'Bairro sem taxa cadastrada';
+            fee.disabled = pickup;
+            if (pickup) fee.value = '0';
         }
         function openDeliveryEdit(id) {
             if (!canHandleOnlineOrders()) return toast('Somente administrador, gerente ou caixa pode editar delivery.');
@@ -4160,14 +4147,15 @@ R$ 130,00
             }
             deliveryEditDraft = {
                 id: String(id), snapshot: JSON.stringify(order), items: JSON.parse(JSON.stringify(order.items || [])),
-                pizzaIndex: null, pickupMode: false, deliveryAreaValue: order.bairro || ''
+                pizzaIndex: null, pickupMode: false, deliveryFeeValue: String(order.taxa || 0)
             };
             $('delivery-edit-title').textContent = `Editar delivery #${order.id}`;
             $('delivery-edit-fulfillment').value = 'DELIVERY';
             $('delivery-edit-cli').value = order.cli || '';
             $('delivery-edit-tel').value = order.tel || '';
             $('delivery-edit-end').value = order.end || '';
-            populateDeliveryAreaSelect($('delivery-edit-bairro'), order.bairro || '', true);
+            $('delivery-edit-bairro').value = order.bairro || '';
+            $('delivery-edit-taxa').value = String(order.taxa || 0);
             updateDeliveryEditFeePreview();
             $('delivery-edit-change').value = !order.paid && order.payPref === 'Dinheiro' && order.needsChange ? String(order.cashChangeFor || '') : '';
             $('delivery-edit-change').disabled = order.paid || order.payPref !== 'Dinheiro';
@@ -4300,11 +4288,10 @@ R$ 130,00
             const pickup = fulfillment === 'RETIRADA';
             const cli = $('delivery-edit-cli').value.trim(), end = $('delivery-edit-end').value.trim();
             const tel = formatBrazilPhone($('delivery-edit-tel').value), bairro = $('delivery-edit-bairro').value.trim();
-            const area = pickup ? null : deliveryAreaForName(bairro);
-            const taxa = pickup ? 0 : Number(area?.fee);
+            const taxa = pickup ? 0 : parseDeliveryFee($('delivery-edit-taxa').value);
             const rawChange = $('delivery-edit-change').value, change = Number(rawChange);
             if (!cli || (!pickup && !end)) return toast(pickup ? 'Informe o nome do cliente.' : 'Informe o cliente e o endereço.');
-            if (!pickup && (!area || !Number.isFinite(taxa) || taxa < 0 || taxa > 1000)) return toast('Selecione um bairro com taxa de entrega cadastrada.');
+            if (!pickup && taxa === null) return toast('Informe uma taxa de entrega válida, entre R$ 0,00 e R$ 1.000,00, com até duas casas decimais.');
             if (!draft.items.length || draft.items.some(item => !Number.isSafeInteger(Number(item.qty)) || Number(item.qty) < 1 || !Number.isFinite(Number(item.price)) || Number(item.price) < 0)) return toast('Confira os itens e suas quantidades.');
             const original = JSON.parse(draft.snapshot);
             const service = Number(original.svc || 0), discount = Number(original.discount || 0);
@@ -5600,7 +5587,7 @@ R$ 130,00
         }
         function selCli(id) {
             const c = S.clientes.find(x => x.id === id); if (!c) return;
-            $('o-cli').value = c.cli; $('o-tel').value = formatBrazilPhone(c.tel); $('o-end').value = c.end; $('o-bairro').value = deliveryAreaForName(c.bairro)?.name || '';
+            $('o-cli').value = c.cli; $('o-tel').value = formatBrazilPhone(c.tel); $('o-end').value = c.end; $('o-bairro').value = c.bairro || '';
             $('o-conf-txt').innerHTML = `${esc(c.cli)} • ${esc(formatBrazilPhone(c.tel))}<br>${esc(c.end)}<br>Bairro: ${esc(c.bairro)}`;
             $('o-conf').checked = false; $('o-conf-box').classList.remove('hidden'); cliLoaded = true;
             $('o-busca').value = ''; $('o-busca-res').classList.add('hidden'); renderCart();

@@ -89,12 +89,12 @@ test('consulta o estado compartilhado e informa quando o registro ou acesso falh
     await assert.rejects(client.getMenu(), /não encontrado/);
 });
 
-test('usa os bairros e taxas cadastrados no estado compartilhado em vez de valores fixos', () => {
+test('PDV aceita bairro e taxa manual enquanto o cardápio online usa as taxas cadastradas', () => {
     assert.equal(fs.readFileSync(path.join(extension, 'menu-compartilhado.js'), 'utf8'),
         fs.readFileSync(path.join(root, 'menu-compartilhado.js'), 'utf8'));
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-    assert.match(html, /<select id="o-bairro"/);
-    assert.doesNotMatch(html, /id="o-taxa"/);
+    assert.match(html, /<input id="o-bairro"/);
+    assert.match(html, /<input id="o-taxa" type="number"/);
     const areas = [{ name: 'Centro', fee: 6 }, { name: 'Vila Nova', fee: 8.5 }];
     const { app, element } = setup({ menu, deliveryAreas: areas });
     app.deliveryAreas = areas;
