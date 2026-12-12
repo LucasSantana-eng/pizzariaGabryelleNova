@@ -16,9 +16,11 @@ function setup(role = 'CAIXA') {
     const elements = {};
     for (const [id, value] of Object.entries({
         'delivery-edit-cli': 'Cliente', 'delivery-edit-end': 'Rua 2', 'delivery-edit-tel': '',
-        'delivery-edit-bairro': 'Centro', 'delivery-edit-taxa': '7', 'delivery-edit-change': '50',
+        'delivery-edit-bairro': 'Centro', 'delivery-edit-change': '50',
         'delivery-edit-fulfillment': 'DELIVERY'
     })) elements[id] = { value };
+    elements['delivery-edit-taxa'] = { textContent: '' };
+    elements['delivery-edit-bairro'].innerHTML = '';
     elements['delivery-edit-address-fields'] = { classList: { toggle() {} } };
     elements['delivery-edit-fulfillment-note'] = { classList: { toggle() {} } };
     elements['delivery-edit-address-fields'] = { classList: { toggle() {} } };
@@ -27,13 +29,15 @@ function setup(role = 'CAIXA') {
     elements['delivery-edit-menu'] = { querySelector: () => null };
     const messages = [];
     const context = {
-        S: { orders: [order, { id: 2, total: 10 }] }, currentUser: { role, id: 3, name: 'Operador' },
+        S: { orders: [order, { id: 2, total: 10 }], deliveryAreas: [{ name: 'Centro', fee: 7 }] }, currentUser: { role, id: 3, name: 'Operador' },
         deliveryEditDraft: { id: '1', snapshot: JSON.stringify(order), items: [{ ...order.items[0], price: 40 }], pizzaIndex: null },
         deliveryEditPending: false, cashStatusSyncPending: false, deliveryDispatchPending: false, orderCancellationPending: false,
         canHandleOnlineOrders: () => ['ADMIN', 'GERENTE', 'CAIXA'].includes(context.currentUser.role),
         isAdmin: () => context.currentUser.role === 'ADMIN',
         caixaAberto: () => context.S.caixa?.status === 'ABERTO',
         PAYS: ['Dinheiro', 'PIX', 'Cartão de Crédito', 'Cartão de Débito'],
+        deliveryAreaForName: name => context.S.deliveryAreas.find(area => area.name === name),
+        populateDeliveryAreaSelect: (select, selectedName) => { select.value = selectedName; },
         money: String, prompt: () => '2',
         supabaseClient: null, syncSharedState: async () => true,
         formatBrazilPhone: value => value, $: id => elements[id],
@@ -237,7 +241,7 @@ test('paid delivery changes register an actual receipt or refund in the open cas
         env.order.status = 'PRONTO';
         env.order.paid = true;
         env.order.deliveryDriver = { id: 'a', name: 'Ana' };
-        env.elements['delivery-edit-taxa'].value = '6';
+        env.context.S.deliveryAreas[0].fee = 6;
         env.elements['delivery-edit-change'].value = '';
         env.context.deliveryEditDraft.items[0].price = price;
         env.context.deliveryEditDraft.snapshot = JSON.stringify(env.order);
@@ -273,7 +277,7 @@ test('paid delivery with a prior closed sale posts only the difference to the ne
     const env = setup('ADMIN');
     env.order.status = 'PRONTO';
     env.order.paid = true;
-    env.elements['delivery-edit-taxa'].value = '6';
+    env.context.S.deliveryAreas[0].fee = 6;
     env.elements['delivery-edit-change'].value = '';
     env.context.deliveryEditDraft.snapshot = JSON.stringify(env.order);
     const old = { id: 1, status: 'FECHADO', movs: [{ type: 'Venda', orderId: 1, pay: 'PIX', v: 36 }], summary: { sales: 36 } };
@@ -387,7 +391,7 @@ test('paid edits reject missing payment records and do not persist if cash chang
     const missing = setup('ADMIN');
     missing.order.status = 'PRONTO';
     missing.order.paid = true;
-    missing.elements['delivery-edit-taxa'].value = '6';
+    missing.context.S.deliveryAreas[0].fee = 6;
     missing.elements['delivery-edit-change'].value = '';
     missing.context.deliveryEditDraft.snapshot = JSON.stringify(missing.order);
     missing.context.S.caixa = { id: 1, status: 'ABERTO', movs: [] };
@@ -398,7 +402,7 @@ test('paid edits reject missing payment records and do not persist if cash chang
     const stale = setup('ADMIN');
     stale.order.status = 'PRONTO';
     stale.order.paid = true;
-    stale.elements['delivery-edit-taxa'].value = '6';
+    stale.context.S.deliveryAreas[0].fee = 6;
     stale.elements['delivery-edit-change'].value = '';
     stale.context.deliveryEditDraft.snapshot = JSON.stringify(stale.order);
     stale.context.S.caixa = { id: 1, status: 'ABERTO', movs: [{ type: 'Venda', orderId: 1, pay: 'PIX', v: 36 }] };

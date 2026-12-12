@@ -319,20 +319,59 @@ test('driver records can be added, renamed and removed without changing past del
     assert.equal(messages.length, 3);
 });
 
-test('selecting a delivery customer restores the six-real fee', () => {
+test('selecting a delivery customer uses the current administrator-defined neighborhood fee', () => {
     const elements = {};
     const context = {
-        S: { clientes: [{ id: 1, cli: 'Cliente', tel: '', end: 'Rua', bairro: 'Centro', taxa: 6 }] },
+        S: {
+            clientes: [{ id: 1, cli: 'Cliente', tel: '', end: 'Rua', bairro: 'Centro', taxa: 6 }],
+            deliveryAreas: [{ name: 'Centro', fee: 6 }]
+        },
         $: id => elements[id] || (elements[id] = { value: '', classList: { add() {}, remove() {} } }),
+        deliveryAreaForName: name => context.S.deliveryAreas.find(area => area.name === name),
         formatBrazilPhone: value => value,
         esc: value => value,
         renderCart() {},
         cliLoaded: false
     };
     const selectCustomer = extract('        function selCli(', '        function renderClientes(', 'selCli', context);
+    const calculateFee = extract('        function cartTaxa(', '        function cartSub(', 'cartTaxa', context);
     selectCustomer(1);
-    assert.equal(elements['o-taxa'].value, '6');
-    context.S.clientes[0].taxa = 99;
+    context.$('o-type').value = 'DELIVERY';
+    assert.equal(elements['o-bairro'].value, 'Centro');
+    assert.equal(calculateFee(), 6);
+    context.S.deliveryAreas[0].fee = 7;
     selectCustomer(1);
-    assert.equal(elements['o-taxa'].value, '7');
+    assert.equal(calculateFee(), 7);
+});
+
+test('only managers can add delivery areas and duplicate neighborhood names are rejected', async () => {
+    const fields = {
+        'delivery-area-name': { value: 'Centro' },
+        'delivery-area-fee': { value: '6.50' }
+    };
+    const messages = [];
+    const context = {
+        S: { deliveryAreas: [] },
+        deliveryAreaUpdatePending: false,
+        deliveryDriverUpdatePending: false,
+        deliveryDispatchPending: false,
+        canManagePromotions: () => true,
+        supabaseClient: null,
+        $: id => fields[id],
+        money: value => `R$ ${value}`,
+        renderAll() {},
+        save: async () => true,
+        toast: message => messages.push(message)
+    };
+    const updateArea = extract('        const deliveryAreaKey =', '        // ===================== CARDÁPIO', 'atualizarBairroEntrega', context);
+    await updateArea('adicionar');
+    assert.deepEqual(JSON.parse(JSON.stringify(context.S.deliveryAreas)), [{ name: 'Centro', fee: 6.5 }]);
+    fields['delivery-area-name'].value = 'CÉNTRO';
+    await updateArea('adicionar');
+    assert.equal(context.S.deliveryAreas.length, 1);
+    assert.match(messages[1], /Já existe um bairro/);
+    context.canManagePromotions = () => false;
+    await updateArea('adicionar');
+    assert.equal(context.S.deliveryAreas.length, 1);
+    assert.match(messages[2], /administrador e gerente/);
 });

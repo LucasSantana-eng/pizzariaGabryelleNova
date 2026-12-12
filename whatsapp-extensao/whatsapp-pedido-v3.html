@@ -149,12 +149,12 @@
           </div>
         <div class="form-group">
           <label class="input-label" for="enderecoBairro">Bairro *</label>
-          <input 
-            type="text" 
+          <select
             id="enderecoBairro" 
             class="input-field" 
-            placeholder="Bairro"
           >
+            <option value="">Carregue as taxas para selecionar um bairro...</option>
+          </select>
         </div>
 
         <div class="form-group">
@@ -167,15 +167,7 @@
           >
         </div>
 
-        <div class="form-group">
-          <label class="input-label" for="taxaEntregaSelect">Taxa de Entrega *</label>
-          <div class="select-wrapper">
-            <select id="taxaEntregaSelect" class="input-field">
-              <option value="">Selecione uma taxa...</option>
-            </select>
-          </div>
-          <small>Valores disponíveis no caixa; não são cadastrados por bairro.</small>
-        </div>
+        <p id="taxaEntregaDisplay" role="status">A taxa será calculada pelo bairro selecionado.</p>
         </div>
         </details>
       </div>

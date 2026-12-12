@@ -41,10 +41,16 @@ function setup(state) {
     };
     vm.runInNewContext(source, context);
     const app = context.window.app;
-    app.supabase = { getMenu: async () => {
+    app.supabase = {
+      getMenu: async () => {
         if (state instanceof Error) throw state;
         return state.menu;
-    } };
+      },
+      getDeliveryAreas: async () => {
+        if (state instanceof Error) throw state;
+        return state.deliveryAreas || [];
+      }
+    };
     return { app, element };
 }
 
@@ -74,19 +80,28 @@ test('consulta o estado compartilhado e informa quando o registro ou acesso falh
     response = { ok: true, json: async () => [{ menu }] };
     assert.equal(await client.getMenu(), menu);
     assert.match(url, /select=menu%3Adata-%3Emenu/);
+    response = { ok: true, json: async () => [{ deliveryAreas: [{ name: 'Centro', fee: 6 }] }] };
+    assert.deepEqual(await client.getDeliveryAreas(), [{ name: 'Centro', fee: 6 }]);
+    assert.match(url, /select=deliveryAreas%3Adata-%3EdeliveryAreas/);
+    response = { ok: true, json: async () => [{ deliveryAreas: 'inválido' }] };
+    await assert.rejects(client.getDeliveryAreas(), /Cadastro de bairros inválido/);
     response = { ok: true, json: async () => [] };
     await assert.rejects(client.getMenu(), /não encontrado/);
 });
 
-test('empacota a biblioteca do caixa e oferece as mesmas taxas do seletor de delivery', () => {
+test('usa os bairros e taxas cadastrados no estado compartilhado em vez de valores fixos', () => {
     assert.equal(fs.readFileSync(path.join(extension, 'menu-compartilhado.js'), 'utf8'),
         fs.readFileSync(path.join(root, 'menu-compartilhado.js'), 'utf8'));
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-    const select = html.match(/<select id="o-taxa"[\s\S]*?<\/select>/)[0];
-    const taxasCaixa = [...select.matchAll(/<option value="(\d+)"/g)].map(match => match[1]);
-    const { app, element } = setup({ menu });
+    assert.match(html, /<select id="o-bairro"/);
+    assert.doesNotMatch(html, /id="o-taxa"/);
+    const areas = [{ name: 'Centro', fee: 6 }, { name: 'Vila Nova', fee: 8.5 }];
+    const { app, element } = setup({ menu, deliveryAreas: areas });
+    app.deliveryAreas = areas;
     app.preencherEntregas();
-    assert.deepEqual(element('taxaEntregaSelect').children.slice(1).map(option => option.value), taxasCaixa);
+    assert.deepEqual(element('enderecoBairro').children.slice(1).map(option => option.value), ['Centro', 'Vila Nova']);
+    element('enderecoBairro').value = 'Vila Nova';
+    assert.equal(app.getTaxa(), 8.5);
 });
 
 test('carrega categorias, itens personalizados e promoções do estado; informa erro e bloqueia catálogo inválido', async () => {
@@ -126,7 +141,8 @@ test('calcula pizzas mistas com promoções, acréscimos e limite de sabores', a
 test('aplica taxa apenas para delivery e arredonda o total monetário', () => {
     const { app, element } = setup({ menu });
     app.itens = [{ subtotal: 0.1 }, { subtotal: 0.2 }];
-    element('taxaEntregaSelect').value = '8';
+    app.deliveryAreas = [{ name: 'Centro', fee: 8 }];
+    element('enderecoBairro').value = 'Centro';
     app.servicoAtivo = 'DELIVERY';
     assert.equal(app.getTotal(), 8.3);
     app.servicoAtivo = 'RETIRADA';

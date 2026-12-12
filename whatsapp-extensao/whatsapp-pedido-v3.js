@@ -12,9 +12,6 @@
 (function() {
   'use strict';
 
-  // Mesmas opções fixas do seletor de delivery do caixa em index.html.
-  const TAXAS_CAIXA = [6, 7, 8, 9, 10];
-
   // ==================== ESTADO DA APLICAÇÃO ====================
   const app = {
     supabase: null,
@@ -22,6 +19,7 @@
     servicoAtivo: 'DELIVERY',
     itens: [],
     menu: [],
+    deliveryAreas: [],
     menuConfig: null,
     editandoItemIndex: null,
     contatoAtual: null,
@@ -125,13 +123,20 @@
       document.getElementById('btnAdicionarItem').disabled = true;
       status.textContent = 'Carregando cardápio...';
       try {
-        const menu = await this.supabase.getMenu();
+        const [menu, configuredAreas] = await Promise.all([
+          this.supabase.getMenu(),
+          this.supabase.getDeliveryAreas()
+        ]);
         if (!menu || !menu.cats || typeof menu.cats !== 'object'
             || !Array.isArray(menu.pt) || !Array.isArray(menu.pd)
             || !Array.isArray(menu.mf) || !Array.isArray(menu.ac)
             || Object.values(menu.cats).some(items => !Array.isArray(items))) {
           throw new Error('Cardápio ausente ou em formato inválido no Supabase.');
         }
+        this.deliveryAreas = (Array.isArray(configuredAreas) ? configuredAreas : [])
+          .filter(area => typeof area?.name === 'string' && area.name.trim()
+            && Number.isFinite(Number(area.fee)) && Number(area.fee) >= 0 && Number(area.fee) <= 1000);
+        this.preencherEntregas();
         this.menuConfig = {
           ...menu,
           customItems: Array.isArray(menu.customItems) ? menu.customItems : [],
@@ -245,9 +250,24 @@
     },
 
     preencherEntregas() {
-      const select = document.getElementById('taxaEntregaSelect');
-      select.replaceChildren(new Option('Selecione uma taxa...', ''));
-      TAXAS_CAIXA.forEach(taxa => select.add(new Option(`R$ ${this.formatarMoeda(taxa)}`, String(taxa))));
+      const select = document.getElementById('enderecoBairro');
+      const selected = this.bairroRascunho || select.value;
+      select.replaceChildren(new Option(
+        this.deliveryAreas.length ? 'Selecione o bairro...' : 'Nenhum bairro com taxa cadastrado',
+        ''
+      ));
+      this.deliveryAreas.forEach(area => select.add(new Option(area.name, area.name)));
+      if (this.deliveryAreas.some(area => area.name === selected)) select.value = selected;
+      this.bairroRascunho = '';
+      this.atualizarTaxaEntrega(false);
+    },
+
+    atualizarTaxaEntrega(recalcular = true) {
+      const area = this.deliveryAreas.find(item => item.name === document.getElementById('enderecoBairro').value);
+      document.getElementById('taxaEntregaDisplay').textContent = area
+        ? `Taxa de entrega: R$ ${this.formatarMoeda(area.fee)}`
+        : 'A taxa será calculada pelo bairro selecionado.';
+      if (recalcular) this.calcularTotais();
     },
 
     // ==================== EVENTOS ====================
@@ -292,7 +312,7 @@
       document.getElementById('valorRecebido').addEventListener('input', () => this.calcularTroco());
 
       // ===== TAXA DE ENTREGA =====
-      document.getElementById('taxaEntregaSelect').addEventListener('change', () => this.calcularTotais());
+      document.getElementById('enderecoBairro').addEventListener('change', () => this.atualizarTaxaEntrega());
 
       // ===== ITENS =====
       document.getElementById('btnAdicionarItem').addEventListener('click', () => this.abrirModalItem());
@@ -661,7 +681,7 @@
       }
 
       this.renderizarItens();
-      this.calcularTotais();
+      this.atualizarTaxaEntrega();
       this.fecharModalItem();
     },
 
@@ -814,8 +834,8 @@
         if (!data.endereco.bairro) {
           return { valido: false, erro: 'Bairro é obrigatório para Delivery', campo: 'enderecoBairro' };
         }
-        if (!TAXAS_CAIXA.includes(data.endereco.taxa)) {
-          return { valido: false, erro: 'Selecione uma taxa de entrega', campo: 'taxaEntregaSelect' };
+        if (!this.deliveryAreas.some(area => area.name === data.endereco.bairro)) {
+          return { valido: false, erro: 'Selecione um bairro com taxa de entrega cadastrada', campo: 'enderecoBairro' };
         }
       }
       
@@ -1046,7 +1066,7 @@
         const rascunho = localStorage.getItem('pedido_rascunho_v3');
         const itensRascunho = localStorage.getItem('itens_rascunho_v3');
         let servico = 'DELIVERY';
-        document.getElementById('taxaEntregaSelect').value = '7';
+        document.getElementById('enderecoBairro').value = '';
         if (rascunho) {
           const data = JSON.parse(rascunho);
           servico = data.tipo === 'RETIRADA' ? 'RETIRADA' : 'DELIVERY';
@@ -1057,10 +1077,11 @@
             document.getElementById('enderecoRua').value = data.endereco?.rua || '';
             document.getElementById('enderecoNumero').value = data.endereco?.numero || '';
             document.getElementById('enderecoComplemento').value = data.endereco?.complemento || '';
-            document.getElementById('enderecoBairro').value = data.endereco?.bairro || '';
+            this.bairroRascunho = data.endereco?.bairro || '';
+            document.getElementById('enderecoBairro').value = this.bairroRascunho;
             document.getElementById('enderecoPonto').value = data.endereco?.ponto_referencia || '';
-            if (TAXAS_CAIXA.includes(Number(data.endereco?.taxa))) {
-              document.getElementById('taxaEntregaSelect').value = String(data.endereco.taxa);
+            if (this.deliveryAreas.some(area => area.name === data.endereco?.bairro)) {
+              document.getElementById('enderecoBairro').value = data.endereco.bairro;
             }
           }
           
@@ -1091,7 +1112,7 @@
       document.getElementById('enderecoComplemento').value = '';
       document.getElementById('enderecoBairro').value = '';
       document.getElementById('enderecoPonto').value = '';
-      document.getElementById('taxaEntregaSelect').value = '7';
+      document.getElementById('enderecoBairro').value = '';
       document.getElementById('observacoes').value = '';
       document.getElementById('valorRecebido').value = '';
       document.querySelector('input[name="pagamento"][value="DINHEIRO"]').checked = true;
@@ -1126,8 +1147,8 @@
 
     getTaxa() {
       if (this.servicoAtivo !== 'DELIVERY') return 0;
-      const value = Number(document.getElementById('taxaEntregaSelect').value);
-      return TAXAS_CAIXA.includes(value) ? value : 0;
+      const area = this.deliveryAreas.find(item => item.name === document.getElementById('enderecoBairro').value);
+      return area && Number.isFinite(Number(area.fee)) ? Number(area.fee) : 0;
     },
 
     mostrarErroLogin(msg) {

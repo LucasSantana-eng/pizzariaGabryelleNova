@@ -60,8 +60,12 @@ confira as permissões e solicite a atualização do cache da API com
   após sincronizar o cardápio na extensão e no painel do garçom. Eles seguem os preços por tamanho
   da pizza salgada ou doce. Os cardápios públicos independentes ainda não
   recebem esses sabores automaticamente.
-- As taxas de R$ 6 a R$ 10 são as opções fixas do seletor de delivery do caixa,
-  não uma lista por bairro cadastrada no Supabase.
+- Os bairros e suas taxas são carregados de `app_state.data.deliveryAreas`,
+  definidos no caixa por administradores e gerentes. O cliente seleciona o
+  bairro e a extensão calcula a taxa cadastrada; pedidos antigos continuam
+  exibindo o valor que foi salvo originalmente.
+- O cardápio online público também consulta somente essa lista de bairros e
+  taxas para calcular o valor antes de enviar o pedido.
 - O nome e o telefone são preenchidos quando estiverem visíveis e os campos
   estiverem vazios. Sempre confira os dados; ao trocar de conversa, campos
   preenchidos não são substituídos automaticamente. **Usar dados da conversa**

@@ -45,11 +45,12 @@ test('online cash change payload is validated, while old online orders remain co
     const validate = extract(bridge, 'function isValidOrder(', 'Deno.serve(', 'isValidOrder', {}, true);
     const form = {
         customerName: 'Cliente', customerPhone: '(77) 99999-9999', deliveryType: 'delivery',
-        address: 'Rua 1', complement: '', deliveryFee: 5, payment: 'Dinheiro',
+        address: 'Rua 1', neighborhood: 'Centro', complement: '', deliveryFee: 5, payment: 'Dinheiro',
         needsChange: true, cashChangeFor: 50
     };
     const payload = build(form, [{ name: 'Pizza', size: 'Padrão', qty: 1, price: 20 }]);
     assert.equal(payload.total, 25);
+    assert.equal(payload.neighborhood, 'Centro');
     assert.equal(payload.cashChangeFor, 50);
     assert.equal(validate(payload), true);
     assert.equal(validate({ ...payload, cashChangeFor: 24 }), false);
@@ -140,7 +141,6 @@ test('creating a delivery stores split payment only as an unconfirmed forecast',
         ['o-end', { value: 'Rua 1' }],
         ['o-busca', { value: '' }],
         ['o-bairro', { value: 'Centro' }],
-        ['o-taxa', { value: '5' }],
         ['o-change-for', { value: '' }],
         ['o-change-needed', { checked: false }],
         ['o-conf', { checked: false }],
@@ -156,6 +156,7 @@ test('creating a delivery stores split payment only as an unconfirmed forecast',
         scheduleAutomaticOrderPrint() {}, notifyCommittedOrder() {},
         cart: [{ name: 'Pizza', qty: 1, price: 30 }], currentUser: { id: 1, name: 'Caixa' },
         S: { menu: { svc: 10 } }, $: id => elements.get(id), cartTaxa: () => 5, cartSub: () => 30, cartSvc: () => 0,
+        deliveryAreaForName: name => name === 'Centro' ? { name, fee: 5 } : undefined,
         formatBrazilPhone: value => value, caixaAberto: () => false, cliLoaded: false,
         PAYS: ['Dinheiro', 'PIX', 'Cartão de Crédito', 'Cartão de Débito'],
         readOrderPaymentPlan: () => [

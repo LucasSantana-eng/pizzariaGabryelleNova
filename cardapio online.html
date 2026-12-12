@@ -603,7 +603,11 @@
                 </div>
 
                 <div id="addressFieldGroup" class="space-y-2 text-xs">
-                    <input type="text" id="cartAddress" maxlength="300" placeholder="Bairro e Rua com número (ex: Clodoaldo Costa, Rua 2, #100)" class="w-full bg-brand-card border border-brand-border rounded-lg p-2.5 text-white text-xs focus:outline-none focus:border-brand-gold">
+                    <select id="cartNeighborhood" onchange="updateCartUI()" aria-label="Bairro de entrega" class="w-full bg-brand-card border border-brand-border rounded-lg p-2.5 text-white text-xs focus:outline-none focus:border-brand-gold">
+                        <option value="">Carregando bairros...</option>
+                    </select>
+                    <p id="deliveryAreasStatus" class="text-[11px] text-gray-400" role="status">Carregando bairros e taxas...</p>
+                    <input type="text" id="cartAddress" maxlength="300" placeholder="Rua e número" class="w-full bg-brand-card border border-brand-border rounded-lg p-2.5 text-white text-xs focus:outline-none focus:border-brand-gold">
                     <input type="text" id="cartComplement" maxlength="300" placeholder="Ponto de referência / Complemento" class="w-full bg-brand-card border border-brand-border rounded-lg p-2.5 text-white text-xs focus:outline-none focus:border-brand-gold">
                 </div>
 
@@ -631,8 +635,8 @@
                         <span id="cartSubtotal">R$ 0,00</span>
                     </div>
                     <div class="flex justify-between text-xs text-gray-400">
-                        <span>Taxa de Entrega (estimada):</span>
-                        <span id="cartDeliveryFee">R$ 5,00</span>
+                        <span>Taxa de Entrega:</span>
+                        <span id="cartDeliveryFee">Selecione o bairro</span>
                     </div>
                     <div class="flex justify-between text-base font-bold text-white pt-1">
                         <span>Total Final:</span>
@@ -725,12 +729,15 @@
             { id: 207, name: "Jarra Suco de Laranja", category: "bebida", desc: "Laranja natural espremida na hora (750ml)", fixedPrice: 17.00, img: "https://images.unsplash.com/photo-1613478223719-2ab802602423?q=80&w=500&auto=format&fit=crop" }
         ];
 
-        const ORDER_BRIDGE_URL = 'https://yptzvzsygubopgpoewng.supabase.co/functions/v1/order-bridge';
-        const ORDER_BRIDGE_API_KEY = 'sb_publishable_9p-2raPKvQFSYsYEk1LtzA_xsJ9nYMe';
+        const ORDER_BRIDGE_URL = 'https://hditufcmdmcplfafaudw.supabase.co/functions/v1/order-bridge';
+        const ORDER_BRIDGE_API_KEY = 'sb_publishable_JZCw9A9QyD-5YKfwfl5rEg_Yb37ojE4';
+        const APP_STATE_URL = 'https://hditufcmdmcplfafaudw.supabase.co/rest/v1/app_state?id=eq.gp_state&select=deliveryAreas%3Adata-%3EdeliveryAreas';
 
         // STATE APP VARIABLES
         let currentTab = 'home';
         let cart = [];
+        let deliveryAreas = [];
+        let deliveryAreasLoaded = false;
         let currentCategory = 'all';
         let promoMode = 'auto'; // 'auto', 'promo', 'normal'
         let deliveryType = 'delivery'; // 'delivery', 'pickup'
@@ -747,10 +754,53 @@
             renderMenu();
             initChatbotGreeting();
             restoreOnlineOrderSession();
+            void loadDeliveryAreas();
         });
 
         function roundOnlineMoney(value) {
             return Math.round((value + Number.EPSILON) * 100) / 100;
+        }
+
+        function normalizeOnlineNeighborhood(value) {
+            return String(value || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+        }
+
+        function onlineDeliveryArea(name = document.getElementById('cartNeighborhood').value) {
+            const key = normalizeOnlineNeighborhood(name);
+            return deliveryAreas.find(area => normalizeOnlineNeighborhood(area.name) === key);
+        }
+
+        function onlineDeliveryFee() {
+            if (deliveryType !== 'delivery') return 0;
+            const area = onlineDeliveryArea();
+            return area && Number.isFinite(Number(area.fee)) ? Number(area.fee) : 0;
+        }
+
+        async function loadDeliveryAreas() {
+            const select = document.getElementById('cartNeighborhood');
+            const status = document.getElementById('deliveryAreasStatus');
+            try {
+                const response = await fetch(APP_STATE_URL, {
+                    headers: { apikey: ORDER_BRIDGE_API_KEY, Authorization: `Bearer ${ORDER_BRIDGE_API_KEY}` }
+                });
+                if (!response.ok) throw new Error(`Supabase respondeu ${response.status}.`);
+                const rows = await response.json();
+                const configuredAreas = rows[0]?.deliveryAreas;
+                if (!rows[0]) throw new Error('O estado compartilhado não foi encontrado.');
+                if (configuredAreas != null && !Array.isArray(configuredAreas)) throw new Error('O cadastro de bairros está inválido.');
+                deliveryAreas = configuredAreas.filter(area => typeof area?.name === 'string' && area.name.trim()
+                    && Number.isFinite(Number(area.fee)) && Number(area.fee) >= 0 && Number(area.fee) <= 1000);
+                deliveryAreasLoaded = true;
+                select.replaceChildren(new Option(deliveryAreas.length ? 'Selecione seu bairro' : 'Nenhum bairro atendido cadastrado', ''));
+                deliveryAreas.forEach(area => select.add(new Option(`${area.name} — R$ ${Number(area.fee).toFixed(2).replace('.', ',')}`, area.name)));
+                status.textContent = deliveryAreas.length ? 'A taxa é calculada automaticamente pelo bairro selecionado.' : 'A pizzaria ainda não cadastrou bairros para entrega.';
+                updateCartUI();
+            } catch (error) {
+                deliveryAreasLoaded = false;
+                console.error('Não foi possível carregar bairros e taxas de entrega:', error);
+                select.replaceChildren(new Option('Bairros indisponíveis', ''));
+                status.textContent = 'Não foi possível carregar bairros e taxas. Tente novamente mais tarde.';
+            }
         }
 
         function buildOnlineOrderPayload(form, items) {
@@ -769,6 +819,7 @@
                 items: orderItems,
                 deliveryType: form.deliveryType,
                 address: form.deliveryType === 'delivery' ? form.address.trim() : '',
+                ...(form.deliveryType === 'delivery' && form.neighborhood ? { neighborhood: form.neighborhood.trim() } : {}),
                 complement: form.complement.trim(),
                 subtotal,
                 deliveryFee,
@@ -923,6 +974,7 @@
                 const customerName = document.getElementById('cartCustomerName').value.trim();
                 const customerPhone = document.getElementById('cartCustomerPhone').value.trim();
                 const address = document.getElementById('cartAddress').value;
+                const neighborhood = document.getElementById('cartNeighborhood').value;
                 const complement = document.getElementById('cartComplement').value;
                 const payment = document.getElementById('cartPayment').value;
                 const needsChange = payment === 'Dinheiro' && document.getElementById('cartNeedsChange').checked;
@@ -940,11 +992,15 @@
                     alert("Por favor, preencha o endereço de entrega.");
                     return;
                 }
+                if (deliveryType === 'delivery' && (!deliveryAreasLoaded || !onlineDeliveryArea(neighborhood))) {
+                    alert('Selecione um bairro com taxa de entrega cadastrada.');
+                    return;
+                }
                 if (cart.length > 30 || cart.some(item => !Number.isInteger(item.qty) || item.qty < 1 || item.qty > 50)) {
                     alert("O pedido pode ter até 30 itens diferentes e no máximo 50 unidades de cada item.");
                     return;
                 }
-                const totalCents = Math.round((cart.reduce((sum, item) => sum + item.price * item.qty, 0) + (deliveryType === 'delivery' ? 5 : 0)) * 100);
+                const totalCents = Math.round((cart.reduce((sum, item) => sum + item.price * item.qty, 0) + onlineDeliveryFee()) * 100);
                 const cashChangeFor = Number(cashChangeRaw);
                 if (needsChange && (!/^\d+(?:\.\d{1,2})?$/.test(cashChangeRaw) || !Number.isFinite(cashChangeFor)
                     || cashChangeFor > 1000000 || Math.round(cashChangeFor * 100) <= totalCents)) {
@@ -957,8 +1013,9 @@
                     customerPhone,
                     deliveryType,
                     address,
+                    neighborhood,
                     complement,
-                    deliveryFee: 5,
+                    deliveryFee: onlineDeliveryFee(),
                     payment,
                     needsChange: payment === 'Dinheiro' ? needsChange : undefined,
                     cashChangeFor: needsChange ? Math.round(cashChangeFor * 100) / 100 : undefined
@@ -1327,7 +1384,7 @@
             document.getElementById('cartChangeFields').classList.toggle('hidden', !needsChange);
             const raw = document.getElementById('cartChangeFor').value;
             const amount = Number(raw);
-            const totalCents = Math.round((cart.reduce((sum, item) => sum + item.price * item.qty, 0) + (deliveryType === 'delivery' ? 5 : 0)) * 100);
+            const totalCents = Math.round((cart.reduce((sum, item) => sum + item.price * item.qty, 0) + onlineDeliveryFee()) * 100);
             const valid = /^\d+(?:\.\d{1,2})?$/.test(raw) && Number.isFinite(amount) && Math.round(amount * 100) > totalCents;
             document.getElementById('cartChangePreview').textContent = valid
                 ? `Troco previsto: R$ ${((Math.round(amount * 100) - totalCents) / 100).toFixed(2).replace('.', ',')}`
@@ -1343,7 +1400,7 @@
 
             const totalItems = cart.reduce((acc, i) => acc + i.qty, 0);
             const subtotal = cart.reduce((acc, i) => acc + (i.price * i.qty), 0);
-            const fee = deliveryType === 'delivery' ? 5.00 : 0.00;
+            const fee = onlineDeliveryFee();
             const total = subtotal + fee;
 
             // Badge count
@@ -1387,7 +1444,9 @@
             }
 
             cartSubtotal.innerText = `R$ ${subtotal.toFixed(2)}`;
-            cartDeliveryFee.innerText = deliveryType === 'delivery' ? `R$ ${fee.toFixed(2)}` : 'Grátis';
+            cartDeliveryFee.innerText = deliveryType === 'delivery'
+                ? (onlineDeliveryArea() ? `R$ ${fee.toFixed(2).replace('.', ',')}` : 'Selecione o bairro')
+                : 'Grátis';
             cartTotal.innerText = `R$ ${total.toFixed(2)}`;
             updateOnlineChangePreview();
         }

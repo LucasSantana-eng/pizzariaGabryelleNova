@@ -12,8 +12,8 @@
 
   // Configuração do Supabase (mesma do seu sistema)
   const SUPABASE_CONFIG = {
-    url: 'https://yptzvzsygubopgpoewng.supabase.co',
-    anonKey: 'sb_publishable_9p-2raPKvQFSYsYEk1LtzA_xsJ9nYMe',
+    url: 'https://hditufcmdmcplfafaudw.supabase.co',
+    anonKey: 'sb_publishable_JZCw9A9QyD-5YKfwfl5rEg_Yb37ojE4',
     stateId: 'gp_state'
   };
   let credencialCaixa = null;
@@ -82,6 +82,17 @@
         throw new Error('Cardápio não encontrado no Supabase.');
       }
       return result[0].menu;
+    }
+
+    async getDeliveryAreas() {
+      const params = new URLSearchParams({ id: `eq.${SUPABASE_CONFIG.stateId}`, select: 'deliveryAreas:data->deliveryAreas' });
+      const result = await this.request('GET', `/app_state?${params}`);
+      if (!Array.isArray(result) || !result[0]) {
+        throw new Error('Bairros e taxas não encontrados no Supabase.');
+      }
+      if (result[0].deliveryAreas == null) return [];
+      if (!Array.isArray(result[0].deliveryAreas)) throw new Error('Cadastro de bairros inválido no Supabase.');
+      return result[0].deliveryAreas;
     }
 
     async getUsuarios() {
